@@ -1,0 +1,1680 @@
+
+
+
+
+Network Working Group                                      B. van Bussel
+Internet-Draft                                          Observalytics SL
+Intended status: Informational                          14 December 2026
+Expires: 17 June 2027
+
+
+              Agent Definition and Exchange Format (ADEF)
+                      draft-schemacommons-adef-00
+
+Abstract
+
+   The Agent Definition and Exchange Format (ADEF) is an open, vendor-
+   neutral specification for the portable definition of artificial
+   intelligence agents.  An ADEF document encapsulates an agent's
+   identity, goal, system instructions, large language model (LLM)
+   provider preferences and fallback routing, multi-agent orchestration
+   topology (sequential pipeline, parallel swarm, dynamic routing, and
+   mid-run handoff), tool catalogue (supporting function, MCP, HTTP, and
+   OpenAPI protocols with structured authentication), memory
+   configuration, runtime policy, OpenTelemetry telemetry settings, LLM-
+   as-judge evaluation criteria, compliance controls including data
+   residency and human-in-the-loop approval, and outcome contracts that
+   state how the result of a run can be checked independently.
+
+   An agent defined in ADEF can be validated offline, committed to
+   version control, and imported into any conforming runtime.  This
+   document describes the ADEF data model, field semantics, conformance
+   levels, capability negotiation protocol, the companion Agent State
+   checkpoint schema, and the outcome verification record.
+
+   This document replaces draft-schemacommons-aaif.  The format was
+   previously called the Autonomous Agent Interchange Format (AAIF).
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 1]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   This Internet-Draft will expire on 17 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.
+
+Table of Contents
+
+   1.  Introduction  . . . . . . . . . . . . . . . . . . . . . . . .   3
+     1.1.  Change of Name  . . . . . . . . . . . . . . . . . . . . .   4
+     1.2.  Requirements Language . . . . . . . . . . . . . . . . . .   4
+     1.3.  Scope . . . . . . . . . . . . . . . . . . . . . . . . . .   4
+   2.  Terminology . . . . . . . . . . . . . . . . . . . . . . . . .   4
+   3.  Design Principles . . . . . . . . . . . . . . . . . . . . . .   5
+   4.  ADEF Document Structure . . . . . . . . . . . . . . . . . . .   6
+     4.1.  Root and Identity Fields  . . . . . . . . . . . . . . . .   7
+     4.2.  LLM Provider Routing  . . . . . . . . . . . . . . . . . .   8
+     4.3.  Orchestration Topology  . . . . . . . . . . . . . . . . .   8
+     4.4.  Tool Definitions  . . . . . . . . . . . . . . . . . . . .   9
+     4.5.  Memory Configuration  . . . . . . . . . . . . . . . . . .  10
+     4.6.  Runtime Configuration . . . . . . . . . . . . . . . . . .  11
+     4.7.  Telemetry . . . . . . . . . . . . . . . . . . . . . . . .  11
+     4.8.  Evaluation  . . . . . . . . . . . . . . . . . . . . . . .  12
+     4.9.  Compliance Controls . . . . . . . . . . . . . . . . . . .  12
+   5.  Condition Expressions . . . . . . . . . . . . . . . . . . . .  12
+   6.  Conformance Levels  . . . . . . . . . . . . . . . . . . . . .  13
+   7.  Capability Negotiation  . . . . . . . . . . . . . . . . . . .  15
+   8.  Agent State and Checkpointing . . . . . . . . . . . . . . . .  16
+     8.1.  Agent State Document  . . . . . . . . . . . . . . . . . .  16
+     8.2.  Cross-Platform Migration Protocol . . . . . . . . . . . .  17
+     8.3.  Streaming Handoff Wire Format . . . . . . . . . . . . . .  17
+   9.  Outcome Verification  . . . . . . . . . . . . . . . . . . . .  18
+     9.1.  Declaring an Outcome  . . . . . . . . . . . . . . . . . .  18
+     9.2.  Outcome Verification Record . . . . . . . . . . . . . . .  19
+     9.3.  Processing Rules  . . . . . . . . . . . . . . . . . . . .  20
+   10. Binary Encoding . . . . . . . . . . . . . . . . . . . . . . .  20
+   11. Extension Registries  . . . . . . . . . . . . . . . . . . . .  21
+   12. Relationship to Prior Art . . . . . . . . . . . . . . . . . .  22
+   13. Security Considerations . . . . . . . . . . . . . . . . . . .  24
+   14. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  25
+   15. References  . . . . . . . . . . . . . . . . . . . . . . . . .  26
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 2]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+     15.1.  Normative References . . . . . . . . . . . . . . . . . .  26
+     15.2.  Informative References . . . . . . . . . . . . . . . . .  26
+   Appendix A.  Deprecated Names . . . . . . . . . . . . . . . . . .  29
+   Acknowledgments . . . . . . . . . . . . . . . . . . . . . . . . .  29
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  30
+
+1.  Introduction
+
+   The multi-agent LLM platform ecosystem, as of late 2026, comprises
+   more than a dozen actively developed frameworks: LangGraph, CrewAI,
+   AutoGen, Open WebUI, Cline, Semantic Kernel, BeeAI, Haystack, DSPy,
+   Agno, and the native agent APIs of OpenAI, Anthropic, and Google.
+   Each framework has defined its own concept of an agent and its own
+   storage format.  An agent authored for LangGraph cannot be imported
+   directly into CrewAI, and a definition written for Open WebUI is
+   unreadable by AutoGen.
+
+   This fragmentation has direct operational consequences.  Agent
+   definitions encode business logic: the instructions that shape an
+   AI's persona, the constraints that prevent harmful actions, the tools
+   the agent may call and the authentication credentials it uses, and
+   the compliance rules it must follow.  When that logic is locked
+   inside a proprietary format, it cannot be audited independently, is
+   hard to migrate, and cannot easily be shared across team boundaries
+   that use different tooling.  An agent definition is becoming a new
+   kind of compliance artefact, with the same importance as a data
+   processing agreement or terms-of-service document.  It deserves the
+   same portability.
+
+   Analogous fragmentation problems have been solved before.  Database
+   connectors fragmented until ODBC.  Email clients fragmented until
+   SMTP and MIME.  Calendar applications fragmented until iCalendar
+   [RFC5545].  Container deployments fragmented until the Open Container
+   Initiative image format.  In every case, the industry converged on a
+   shared definition format because the cost of incompatibility became
+   high enough that a neutral standard was the rational choice for all
+   parties.  The multi-agent LLM market is approaching that inflection
+   point.
+
+   This document specifies the Agent Definition and Exchange Format
+   (ADEF), a portable, vendor-neutral definition format for AI agents.
+   ADEF standardises the declaration of an agent — its identity,
+   capabilities, and constraints — not its execution loop, so that a
+   definition created in one runtime can be imported and executed in
+   another conforming runtime.  Other formats with a similar purpose
+   exist; Section 12 compares them.
+
+
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 3]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+1.1.  Change of Name
+
+   Up to version 3.4 this format was called the Autonomous Agent
+   Interchange Format (AAIF) and was described in draft-schemacommons-
+   aaif.  It is unrelated to the Agentic AI Foundation, a Linux
+   Foundation project that uses the acronym AAIF.  The identifier "SC-
+   006", the schema identifiers and the vocabulary URIs have not
+   changed.  Identifiers that contained "aaif" now contain "adef";
+   Appendix A lists the old names, which remain valid throughout version
+   3.
+
+   Compared with draft-schemacommons-aaif-00, this document adds outcome
+   verification (Section 9), corrects the comparison with prior art and
+   the description of MCP endpoints, and withdraws the request to
+   register a media type.
+
+1.2.  Requirements Language
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in BCP
+   14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+1.3.  Scope
+
+   ADEF is in scope for: agent name, goal, and system instructions; LLM
+   provider preferences and multi-provider fallback routing; tool
+   catalogue with protocol and authentication declarations; memory
+   backend configuration; multi-agent orchestration topology; runtime
+   policy (timeout, retry, concurrency); telemetry endpoints; evaluation
+   criteria and golden test cases; compliance controls (data residency,
+   PII handling, human-in-the-loop approval, audit logging); outcome
+   contracts and outcome verification records; and agent provenance
+   including cryptographic signature.
+
+   ADEF is out of scope for: the agent execution loop itself; billing
+   and metering; provider-specific internal optimisations; and streaming
+   response wire formats between an agent and an end user (as opposed to
+   agent-to-agent state handoff, which is in scope for the Agent State
+   schema described in Section 8).
+
+2.  Terminology
+
+   ADEF document  A JSON (or CBOR, see Section 10) instance conforming
+      to one of the five ADEF schemas: agent definition, Agent State,
+      platform manifest, conformance report, or outcome verification
+      record.
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 4]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   Agent definition  The primary ADEF document type: the complete
+      portable declaration of one agent, validated against
+      agent.schema.json.
+
+   Producer  Software that emits ADEF documents (an exporter from a
+      native agent framework).
+
+   Consumer  Software that imports an ADEF document and executes or
+      enforces it (a runtime).
+
+   Conformance level  One of the seven cumulative conformance levels
+      defined in Section 6 that a Producer or Consumer claims.
+
+   Condition  The structured-or-string routing and gating type used in
+      orchestration handoff conditions, subagent selection predicates,
+      event filters, and human-in-the-loop triggers.  See Section 5.
+
+   Capability  A dot-namespaced runtime feature string an agent may
+      declare as required via agent.required_capabilities[] and a
+      platform may advertise in its Platform Manifest.  See Section 7.
+
+   Platform Manifest  A machine-readable ADEF document (platform-
+      manifest.schema.json) published by a runtime that declares its
+      supported capabilities, conformance level, and intake endpoint.
+
+   Outcome contract  A result declared before a run, with the source and
+      method used to check it afterwards.  See Section 9.
+
+3.  Design Principles
+
+   ADEF is built on seven design principles:
+
+   1.  *Declare, don't bind.* Model and tools are preferences; Consumers
+       MAY substitute equivalent alternatives when the declared option
+       is unavailable.
+
+   2.  *Provider-agnostic routing.* The fallback chain and routing
+       strategy express intent across any LLM provider without hard-
+       coding one.  The consumer implements the routing layer.
+
+   3.  *Tool-protocol agnostic.* Function, MCP [MCP], HTTP, and OpenAPI
+       tool protocols are supported in a unified tool object.
+
+   4.  *Safety first-class.* Constraints and compliance fields are
+       normative; Consumers MUST enforce them.  Silent constraint
+       stripping is a conformance violation.
+
+
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 5]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   5.  *Composable.* Context schema references can point at other open
+       standards; orchestration subagent references link to other ADEF
+       definitions by UUID or URI.
+
+   6.  *Verifiable.* The provenance.signature field allows Consumers to
+       cryptographically verify an agent's origin before execution.
+
+   7.  *Observable by default.* Telemetry and evaluation blocks are
+       first-class fields, not optional afterthoughts.  Observability is
+       opt-out, not opt-in.
+
+4.  ADEF Document Structure
+
+   An ADEF agent definition is a JSON object validated against the ADEF
+   agent schema (JSON Schema draft 2020-12 [JSON-SCHEMA]).  The minimum
+   conformant document has three fields:
+
+   {
+     "sc_standard": "SC-006",
+     "agent": {
+       "name": "Example Agent",
+       "goal": "Assist users with their enquiries."
+     }
+   }
+
+   The full object model is organised as a tree with a root that carries
+   document-level metadata, an agent block containing the operational
+   declaration, and a provenance block:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 6]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+AgentDefinition (root)
+  sc_standard     "SC-006"  (required)
+  sc_version      string (semver, default "3.5.0")
+  agent_id        string (UUID, stable across import/export)
+  status          draft | active | deprecated
+  tags[]          string[]
+  agent
+    name / version / description / goal / instructions / skills[]
+    required_capabilities[]   (capability negotiation)
+    model
+      provider / preferred / provider_id / base_url
+      fallbacks[]             (ordered multi-provider fallback chain)
+      routing_strategy        cost | latency | quality | round_robin
+      min_context_tokens      (routing guard)
+      params / params.extended / response_format
+    orchestration
+      role      orchestrator | worker | evaluator | router | synthesizer
+      subagents[] / handoff[] / pipeline[]
+      parallel_execution / max_iterations / consensus
+    context[]               (RAG sources: text / file / url / dataset)
+    tools[]                 (tool catalogue)
+    memory[]                (scopes and backends)
+    constraints[]           (hard guardrails, enforced by runtime)
+    outcome_contracts[]     (intended results and how to check them)
+    io                      (input/output schemas, streaming, mode)
+    events                  (triggers and lifecycle hooks)
+    runtime                 (timeout, retries, concurrency, queue)
+    telemetry               (OTEL tracing, metrics, OTLP endpoint)
+    evaluation              (LLM-as-judge, metrics, test cases)
+    compliance              (safety_level, data_residency, PII, audit)
+  provenance
+    authored_by / source_platform / created_at / updated_at
+    license / sc_refs[] / signature
+
+4.1.  Root and Identity Fields
+
+   The sc_standard field MUST be the string "SC-006".  This serves as
+   the document type discriminator.
+
+   The agent_id field is a UUID assigned once at agent creation.  It
+   MUST NOT change on import, export, or version bump.  Consumers SHOULD
+   use it as the canonical deduplication key.
+
+   The status field reflects the agent definition's lifecycle: "draft"
+   (under development), "active" (production-ready), or "deprecated"
+   (retained for back-compat only).  Consumers MAY refuse to execute
+   "deprecated" agents.
+
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 7]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+4.2.  LLM Provider Routing
+
+   The agent.model block expresses routing intent rather than a hard
+   binding to a specific model.  A conforming Consumer MUST implement
+   the following routing algorithm:
+
+   1.  Attempt the primary route: model.provider and model.preferred.
+
+   2.  If the primary provider is unavailable or rate-limited, walk
+       model.fallbacks[] in declared order.  Each fallback entry carries
+       its own provider, model identifier, and an optional cost ceiling
+       (max_cost_usd_per_1k_tokens).
+
+   3.  Apply model.routing_strategy when multiple models are equally
+       available: "cost" selects the cheapest model meeting
+       min_context_tokens; "latency" selects the fastest by observed
+       p50; "quality" selects the highest benchmark score by platform-
+       defined ranking; "round_robin" distributes load evenly;
+       "preferred_first" always tries the declared order before
+       optimising.
+
+   4.  Never route to a model whose context window is smaller than
+       model.min_context_tokens.
+
+   The model.provider field enumerates 16 standard providers: openai,
+   anthropic, google, vertex_ai, mistral, cohere, groq, ollama,
+   azure_openai, bedrock, huggingface, together, fireworks, deepseek,
+   xai, openrouter.  For providers not in the enumeration (gateway
+   proxies, self-hosted deployments, or new entrants), authors set
+   model.provider to "custom" and supply model.provider_id (a stable
+   string identifier, e.g. "copilot" or "litellm") and optionally
+   model.base_url (an OpenAI-compatible API base URL).  This keeps the
+   standard open-ended without enum churn for each new gateway.
+
+   The model.params.extended field is an open object that carries
+   provider-specific parameters not covered by standard fields (e.g.
+   extended thinking budget for Anthropic models).  The Consumer
+   forwards these verbatim to the provider API and MUST NOT validate
+   their contents.
+
+4.3.  Orchestration Topology
+
+   ADEF defines five agent roles and four topology patterns that cover
+   the majority of multi-agent LLM architectures observed in production.
+
+   The five roles are:
+
+   *  orchestrator — coordinates subagents and aggregates results.
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 8]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   *  worker — executes a specific task assigned by an orchestrator.
+
+   *  evaluator — scores or judges the output of other agents.
+
+   *  router — examines input and dispatches to appropriate specialists.
+
+   *  synthesizer — merges outputs from parallel workers into a single
+      result.
+
+   The four topology patterns are:
+
+   Sequential pipeline  Each agent's output is the next agent's input.
+      Declared via orchestration.pipeline[] (an ordered list of subagent
+      aliases).  Used when tasks have clear sequential dependency order.
+
+   Parallel swarm (fan-out/fan-in)  An orchestrator fans out to multiple
+      workers simultaneously; a synthesizer merges results.  Enabled by
+      setting orchestration.parallel_execution to true.  An optional
+      consensus mechanism (majority_vote, best_of_n, referee,
+      first_success) governs how the synthesizer resolves disagreement.
+
+   Dynamic routing  A router agent examines the input and dispatches to
+      the appropriate specialist.  Each entry in
+      orchestration.subagents[] carries a "when" Condition (see
+      Section 5) that governs selection.
+
+   Mid-run handoff  Any agent can delegate mid-run to another agent
+      using orchestration.handoff[].  The handoff entry declares a
+      Condition, a target agent reference, and flags controlling whether
+      context and memory are passed to the receiving agent.
+
+   These patterns compose freely.  A pipeline step can itself be a
+   swarm; a swarm worker can trigger a handoff.  The
+   orchestration.max_iterations field provides a loop guard (default 10)
+   that the Consumer MUST enforce.
+
+4.4.  Tool Definitions
+
+   Each entry in agent.tools[] declares a tool in one of four protocols:
+
+   function  An in-process callable.  The parameters_schema is forwarded
+      as-is to the model's function-calling API (OpenAI, Anthropic, and
+      Gemini formats are all compatible).  No endpoint is required.
+
+   mcp  A Model Context Protocol [MCP] server.  The endpoint is either
+      the URL of the server's Streamable HTTP endpoint, or the form
+      mcp://server-name, optionally followed by a path.  The latter
+      names a server that is configured on the importing platform, for
+
+
+
+van Bussel                Expires 17 June 2027                  [Page 9]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+      example one that runs locally over stdio.  It is a convention of
+      this document, not a transport or URI scheme defined by MCP.  The
+      Consumer MUST resolve the name through its own configuration and
+      MUST report a name it cannot resolve.  Negotiation of the MCP
+      protocol revision is left to the Consumer's MCP client.
+
+   http  A raw REST endpoint.  The Consumer constructs a request using
+      parameters_schema as the request body schema.
+
+   openapi  An OpenAPI 3.x specification URL or local path.  The
+      Consumer parses the spec, exposes all or selected operations as
+      tools, and handles authentication via the spec's securitySchemes
+      combined with the ADEF auth block.
+
+   Every tool entry MAY carry a structured auth block.  The auth.type
+   field names the authentication mechanism (bearer, api_key, oauth2,
+   aws_sigv4, basic, mtls, or none).  Secrets MUST NOT appear inline in
+   the ADEF document.  The auth.env_var field names an environment
+   variable whose value the Consumer resolves at runtime.  The
+   auth.vault_ref field (introduced in v2.1) provides a structured
+   reference to a secret in an external vault — AWS Secrets Manager,
+   HashiCorp Vault, Azure Key Vault, GCP Secret Manager, or 1Password —
+   identified by provider, path, key, and optional version.  When both
+   env_var and vault_ref are declared, vault_ref takes precedence.
+
+   Additional per-tool fields control cache_ttl_seconds (cache
+   successful responses), timeout_seconds (per-call timeout), and
+   rate_limit (requests_per_minute and tokens_per_minute).
+
+4.5.  Memory Configuration
+
+   ADEF distinguishes four memory scopes reflecting fundamentally
+   different retention and privacy requirements:
+
+   *  user — persists across sessions for a single user.  MUST NOT be
+      shared across user boundaries.
+
+   *  session — scoped to a single conversation session.  MUST NOT
+      outlive the session boundary.
+
+   *  task — scoped to a single agentic task execution.
+
+   *  long_term — persistent storage across users and sessions.
+
+   Each memory entry declares a backend from the standard vocabulary:
+   in_memory, redis, postgres, sqlite, pinecone, weaviate, qdrant,
+   chroma, or custom.  Vector backends additionally declare an
+   embedding_model, a retrieval_strategy (similarity, keyword, hybrid,
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 10]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   or recency), and top_k (number of items to retrieve per query,
+   default 5).  A ttl_seconds field controls expiry; zero means never
+   expire.
+
+4.6.  Runtime Configuration
+
+   The agent.runtime block declares production safety controls.  A
+   Consumer MUST abort execution after runtime.timeout_seconds and
+   return a structured error.  A Consumer MUST NOT exceed
+   runtime.concurrency simultaneous instances.  The retry policy is
+   controlled by max_retries and retry_backoff (fixed, linear, or
+   exponential; default exponential).
+
+   The runtime.async_execution flag enables a Consumer to return a job
+   ID immediately and execute in the background.  The runtime.queue
+   field names a work queue for async execution.
+
+4.7.  Telemetry
+
+   The agent.telemetry block declares OpenTelemetry [OTEL]
+   configuration.  A Consumer with telemetry.tracing set to true SHOULD
+   emit the following spans per agent run:
+
+   *  adef.agent.run (root) — with agent.id, agent.name, agent.version,
+      model.provider, model.name attributes.
+
+   *  adef.agent.tool_call (child) — with tool.name, tool.protocol,
+      tool.endpoint.
+
+   *  adef.agent.llm_call (child) — with llm.model, llm.provider,
+      llm.input_tokens, llm.output_tokens.
+
+   *  adef.agent.memory_read and adef.agent.memory_write — with
+      memory.scope, memory.backend.
+
+   *  adef.agent.handoff — with target_agent.id, pass_context.
+
+   The telemetry.otlp_endpoint field specifies the OTLP collector
+   endpoint.  If omitted, the Consumer falls back to its platform
+   default.  W3C Trace Context [W3C-TRACE] propagation uses the header
+   named in telemetry.trace_context_header (default "traceparent").
+
+
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 11]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+4.8.  Evaluation
+
+   The agent.evaluation block enables CI/CD quality gating.  The
+   judge_model field names the LLM used to evaluate agent outputs
+   (recommended to be at least as capable as the agent model).  The
+   metrics[] array declares name and threshold pairs; standard metric
+   names are: faithfulness, relevance, coherence, toxicity,
+   hallucination_rate, task_completion, latency_ms, cost_usd_per_run,
+   and tool_call_accuracy.  The test_cases[] array provides golden test
+   inputs with expected outputs and rubric criteria.  A Consumer running
+   CI evaluation SHOULD gate promotion to "status: active" on all
+   threshold conditions being met.
+
+4.9.  Compliance Controls
+
+   The agent.compliance block encodes legal and operational requirements
+   that travel with the agent definition and cannot be silently dropped
+   on import.
+
+   safety_level  One of: minimal, standard, strict, regulated.  Governs
+      Consumer behaviour on unsatisfied capabilities (see Section 7) and
+      constraint violations.
+
+   data_residency  One of: global, EU, US, UK, APAC, custom.  A Consumer
+      MUST route only to LLM providers with data centres in the declared
+      region.
+
+   pii_handling  One of: none, detect, anonymize, encrypt, reject.
+      Applied to memory items and tool outputs by the Consumer.
+
+   audit_log  Boolean.  When true, the Consumer MUST maintain an append-
+      only, tamper-evident log of all invocations.
+
+   human_in_the_loop  Object with enabled, trigger (a Condition), and
+      timeout_seconds.  When enabled is true, the Consumer MUST obtain
+      human approval before executing any write tool call.  The trigger
+      Condition allows scoping the gate to specific actions.
+
+5.  Condition Expressions
+
+   Several ADEF fields gate routing or execution:
+   orchestration.subagents[].when, orchestration.handoff[].condition,
+   events.triggers[].filter, and compliance.human_in_the_loop.trigger.
+   Each accepts a Condition value in one of two forms.
+
+   The structured form (RECOMMENDED) is an object naming an expression
+   language and an expression string:
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 12]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   {
+     "lang": "jsonpath",
+     "expr": "$.task.type",
+     "nl": "task type is code_review"
+   }
+
+   Supported languages are:
+
+   *  jsonpath — JSONPath query [RFC9535]; truthy if the result is non-
+      empty.
+
+   *  jmespath — JMESPath query; truthy if the result is truthy.
+
+   *  cel — Common Expression Language boolean expression.
+
+   *  jsonlogic — JsonLogic rule object evaluated against the payload.
+
+   *  always — constant true (omit expr).
+
+   *  never — constant false (omit expr).
+
+   The optional nl field is a human-readable description for logs and
+   UIs.  It is advisory; the structured expr is authoritative.
+
+   The string form is also accepted for authoring convenience and
+   backward compatibility.  A bare string is a hint only — different
+   runtimes interpret it differently (or via an LLM) — and MUST NOT be
+   relied upon for portable, reproducible routing.  Consumers SHOULD
+   emit a portability warning when routing on a string condition.
+
+   A Consumer that supports a declared lang MUST evaluate the structured
+   form deterministically and MUST NOT fall back to LLM interpretation
+   of nl.  A Consumer that does not support a declared lang MUST treat
+   the condition as unsatisfied and apply the same behaviour as an
+   unsatisfied required_capability per the agent's safety_level.
+
+6.  Conformance Levels
+
+   ADEF defines seven cumulative conformance levels.  Conformance is
+   self-certified against the public test suite (tests/conformance/ in
+   the reference repository).  There is no central certifying authority;
+   credibility comes from the claim being machine-checkable against
+   publicly available test fixtures.
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 13]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+      +=============+===============================================+
+      | Level       | Requirements                                  |
+      +=============+===============================================+
+      | Core        | Validates against agent schema; agent.name    |
+      |             | and agent.goal present.                       |
+      +-------------+-----------------------------------------------+
+      | Tooled      | Core + at least one tool with                 |
+      |             | parameters_schema.                            |
+      +-------------+-----------------------------------------------+
+      | Portable    | Tooled + constraints[] non-empty + resolvable |
+      |             | tools[].endpoint.                             |
+      +-------------+-----------------------------------------------+
+      | Multi-agent | Portable + orchestration.role declared + at   |
+      |             | least one subagent reference or handoff rule. |
+      +-------------+-----------------------------------------------+
+      | Observable  | Portable + telemetry.tracing true + at least  |
+      |             | one evaluation metric with threshold.         |
+      +-------------+-----------------------------------------------+
+      | Enterprise  | Observable + compliance.safety_level declared |
+      |             | + compliance.audit_log true +                 |
+      |             | provenance.signature present.                 |
+      +-------------+-----------------------------------------------+
+      | Stateful    | Enterprise + required_capabilities[] includes |
+      |             | state.checkpoint + Agent State checkpoints    |
+      |             | supported.                                    |
+      +-------------+-----------------------------------------------+
+
+                                  Table 1
+
+   Conformance is per level and per direction.  A Producer at level L
+   exports ADEF documents that validate against the schema and satisfy
+   the level-L predicates.  A Consumer at level L imports and honours
+   every construct required at that level, including the normative MUST
+   statements for that level.
+
+   The Stateful level is deliberately advanced.  It introduces Agent
+   State checkpoints, cross-platform migration, and streaming handoff
+   (see Section 8).  Consumers SHOULD achieve Enterprise conformance
+   before implementing Stateful.  Enterprise conformance is meaningful
+   on its own; Stateful is not a prerequisite for it.
+
+   Conformance reports validate against schema/conformance-
+   report.schema.json and are published at the path /.well-known/adef-
+   conformance.json.
+
+   Outcome verification (Section 9) is optional and is not part of any
+   conformance level.
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 14]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+7.  Capability Negotiation
+
+   The agent.required_capabilities[] field declares what an agent
+   requires from its executing runtime.  A Consumer MUST check all
+   declared capabilities before accepting an agent definition.
+
+   Capabilities use a dot-namespaced string format: category.capability.
+   Standard categories and example identifiers:
+
+   *  tool — tool.function, tool.mcp, tool.http, tool.openapi
+
+   *  memory — memory.vector, memory.redis, memory.postgres,
+      memory.pinecone, memory.qdrant
+
+   *  orchestration — orchestration.parallel, orchestration.handoff,
+      orchestration.pipeline, orchestration.consensus
+
+   *  telemetry — telemetry.otel
+
+   *  compliance — compliance.data_residency, compliance.hitl,
+      compliance.audit_log
+
+   *  auth — auth.vault
+
+   *  io — io.streaming, io.async, io.batch
+
+   *  state — state.checkpoint, state.restore
+
+   The Consumer behaviour on an unsatisfied capability depends on the
+   agent's compliance.safety_level:
+
+   *  minimal — log a warning and continue; the capability is silently
+      skipped.
+
+   *  standard — import the agent with a warning; disable the dependent
+      feature.
+
+   *  strict — MUST reject the import with a descriptive error listing
+      unsatisfied capabilities.
+
+   *  regulated — MUST reject the import; the failure MUST be audit-
+      logged.
+
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 15]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   Consumers SHOULD publish a machine-readable Platform Manifest at the
+   path /.well-known/adef-manifest.json.  The manifest advertises the
+   platform's supported capabilities, conformance level, ADEF versions
+   supported, and an intake endpoint (platform.intake_endpoint) for
+   posting agent definitions.  Orchestrators and CI/CD systems can fetch
+   this manifest to perform capability negotiation before dispatching an
+   agent.
+
+8.  Agent State and Checkpointing
+
+   ADEF v3 introduces a companion schema, agent-state.schema.json, for
+   capturing, serialising, and restoring the complete execution state of
+   a running agent.  This enables three primary use cases: pause and
+   resume on the same platform, cross-platform live migration, and crash
+   recovery without full conversation replay.
+
+8.1.  Agent State Document
+
+   An Agent State document carries the following fields:
+
+   *  state_id — a UUID uniquely identifying this checkpoint.
+
+   *  agent_id — links to the originating agent definition.
+
+   *  run_id — groups all checkpoints for one execution run.
+
+   *  checkpoint_at — UTC timestamp of capture (ISO 8601).
+
+   *  status — one of: running, paused, awaiting_approval,
+      awaiting_tool_result, completed, failed, migrating.
+
+   *  iteration — current agentic loop count; the Consumer MUST enforce
+      max_iterations on restore.
+
+   *  pipeline_position — current_step, completed_steps[],
+      remaining_steps[], current_subagent, parallel_slot.
+
+   *  conversation[] — full message history; truncate from the oldest
+      end on restore if the model context window is smaller.
+
+   *  memory_snapshot[] — all in-scope memory items; vector embeddings
+      are NOT serialised and are re-computed on restore.
+
+   *  pending_tool_calls[] — in-flight or queued tool calls; the
+      Consumer re-issues or marks them timed-out on restore.
+
+   *  subagent_states[] — per-subagent summaries; active subagents
+      export their own Agent State documents for deep migration.
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 16]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   *  variables — named task-scope key-value pairs.
+
+   *  approval_request — present when status is "awaiting_approval";
+      carries trigger description and timeout.
+
+   *  error — present when status is "failed"; carries code, message,
+      step, retries_remaining.
+
+   *  provenance — source_platform, migration_token, and a SHA-256 hex
+      checksum of the canonical JSON (excluding the checksum field).
+
+8.2.  Cross-Platform Migration Protocol
+
+   A cross-platform migration follows seven steps:
+
+   1.  Source platform captures Agent State (status "paused" or
+       "migrating").
+
+   2.  Source platform issues a short-lived migration_token (signed,
+       expiry at most 15 minutes).
+
+   3.  Agent State document is transferred to the receiving platform
+       out-of-band (API, file, message queue).
+
+   4.  Receiving platform verifies the SHA-256 checksum, the
+       migration_token signature, and that agent_id matches a known
+       agent definition.
+
+   5.  Receiving platform imports the state: loads memory, restores
+       conversation, resumes at pipeline_position.current_step.
+
+   6.  Receiving platform re-issues pending_tool_calls still in-flight
+       or marks them timed-out.
+
+   7.  Execution resumes.
+
+8.3.  Streaming Handoff Wire Format
+
+   For uninterrupted mid-generation migration, ADEF v3 defines a
+   streaming handoff wire format:
+
+   Content-Type: application/x-adef-handoff+ndjson
+
+   Each line is a newline-delimited JSON object with a "type"
+   discriminator.  Message types are: handoff_init, context_chunk,
+   memory_item, pipeline_state, pending_tool, subagent_ref,
+   handoff_complete, and handoff_error.
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 17]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   The stream MUST be transmitted over TLS (HTTPS or WSS); plaintext
+   streaming handoffs are non-conformant.  The receiving Consumer MUST
+   verify the migration_token in the handoff_init message before
+   processing subsequent messages.  If a handoff_error message is
+   received, the Consumer MUST discard all accumulated state and MUST
+   NOT resume execution.  The SHA-256 checksum in handoff_complete MUST
+   be verified against the reconstructed Agent State before execution
+   resumes.
+
+9.  Outcome Verification
+
+   A run can finish without errors while the result it was meant to
+   bring about never happens: a mail API accepts a message that the
+   recipient never receives.  A trace shows what the agent did, and an
+   evaluation scores what the agent produced.  Neither shows whether the
+   intended result occurred.
+
+   Outcome verification is an OPTIONAL feature with two parts: outcome
+   contracts, which state before a run what should be true afterwards
+   and how that is checked, and outcome verification records, which
+   state what an independent check found.  The record is separate from
+   the execution trace and links to it.
+
+9.1.  Declaring an Outcome
+
+   An outcome MUST be declared before the run starts, either as an entry
+   in agent.outcome_contracts[] of the agent definition or, for one run
+   only, as the run_contract object of the record.  An outcome contract
+   has these fields:
+
+   id  Identifier, unique within the agent definition.
+
+   expected_outcome  The state of the world that should hold if the run
+      achieved its purpose.
+
+   source  The name of the system, service, or role to consult.
+
+   source_type  One of: target_system, independent_monitor, third_party,
+      human.
+
+   method  How the source is checked, precisely enough for another party
+      to repeat it.
+
+   window  Optional.  opens_after_seconds and closes_after_seconds,
+      counted from the end of the run.  Before the window opens, absence
+      of the outcome proves nothing; after it closes, the source can no
+      longer be relied on.
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 18]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   A run_contract object has the same fields, with declared_at (a
+   timestamp) in place of id.  A change to a contract in an agent
+   definition MUST come with a new agent.version.
+
+9.2.  Outcome Verification Record
+
+   A record covers one outcome of one run and validates against outcome-
+   verification.schema.json.  The following example refers to a contract
+   in the agent definition:
+
+   {
+     "sc_standard": "SC-006",
+     "sc_version": "3.5.0",
+     "verification_id": "9a1b2c3d-0002-4000-8000-000000000002",
+     "agent_id": "a1b2c3d4-0001-4000-8000-000000000001",
+     "agent_version": "1.3.0",
+     "run_id": "e8f9a0b1-5678-4000-8000-000000000003",
+     "run_started_at": "2026-12-08T09:00:00Z",
+     "run_ended_at": "2026-12-08T09:02:41Z",
+     "contract_id": "reminders-accepted",
+     "verifier": { "type": "system", "id": "delivery-audit" },
+     "verdict": "not_achieved",
+     "verified_at": "2026-12-08T09:30:04Z",
+     "evidence": [
+       {
+         "source": "mail-gateway-delivery-log",
+         "source_type": "independent_monitor",
+         "observed_at": "2026-12-08T09:30:00Z",
+         "description": "Two selected, one permanently rejected."
+       }
+     ]
+   }
+
+   The optional fields are: agent_definition_digest, a SHA-256 digest
+   over the canonical JSON [RFC8785] of the agent definition;
+   trace_context, with a traceparent value [W3C-TRACE]; supersedes, the
+   verification_id of an earlier record; signature, a Base64-encoded
+   Ed25519 signature by the verifier over the canonical JSON of the
+   record without that field; and, per evidence item, reference, uri,
+   and digest.  The agent_version field is required if the agent
+   definition declares a version, and run_ended_at if the contract has a
+   window.
+
+   The verdict is one of:
+
+   verified  Independent evidence shows that the outcome occurred.
+
+   not_achieved  Independent evidence shows that the outcome did not
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 19]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+      occur.
+
+   unable_to_confirm  The check could not settle it.  The record MUST
+      carry a reason: source_unavailable, outside_verification_window,
+      insufficient_evidence, or other, the last with a reason_detail.
+
+9.3.  Processing Rules
+
+   1.  A record MUST contain exactly one of contract_id and
+       run_contract.  A contract_id MUST name an entry in the agent
+       definition identified by agent_id and agent_version.  The
+       declared_at value of a run_contract MUST be earlier than
+       run_started_at.
+
+   2.  The verifier MUST NOT be the agent that executed the run.
+
+   3.  The verdicts verified and not_achieved MUST rest on at least one
+       evidence item that has the source and source_type declared in the
+       contract and was observed after the run started.  Evidence of
+       source_type agent_output MUST NOT count towards this.  That type
+       covers everything the executing agent wrote or relayed, including
+       tool results that reached the verifier through the agent.
+
+   4.  If the contract has a window, that item MUST have been observed
+       before the window closed and, for not_achieved, after it opened.
+
+   5.  A missing observation MUST NOT be reported as not_achieved.
+
+   6.  Consumers MUST NOT treat unable_to_confirm as failure or as
+       success, and MUST NOT automatically repeat an action because of
+       it unless the action is idempotent.
+
+   7.  Records are immutable.  A later check produces a new record whose
+       supersedes field names the earlier one.  Both MUST concern the
+       same agent, agent version, run, and contract.
+
+   A Consumer that does not support outcome verification MUST preserve
+   outcome_contracts[] when it re-serialises a definition, and SHOULD
+   report at import that the contracts will not be checked.
+
+10.  Binary Encoding
+
+   ADEF documents are canonically JSON [RFC8259].  For bandwidth-
+   constrained transports (embedded runtimes, edge deployments, high-
+   throughput agent mesh), implementations MAY encode ADEF documents as
+   CBOR (Concise Binary Object Representation) [RFC8949].  The logical
+   structure, field names, enum values, and all constraints of the JSON
+   schemas apply without modification to CBOR-encoded documents.  The
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 20]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   media type for CBOR-encoded ADEF documents is:
+
+   application/cbor; profile="https://schemacommons.org/SC-006/cbor"
+
+   Implementations MUST NOT use integer keys as a compression scheme;
+   field names remain UTF-8 text strings so JSON round-trips are
+   lossless.  Any Consumer claiming ADEF conformance at Portable level
+   or above that accepts CBOR-encoded definitions MUST also accept the
+   equivalent JSON encoding and produce identical behaviour.
+
+11.  Extension Registries
+
+   ADEF has several open extension points where new values arise
+   regularly: LLM providers, runtime capabilities, condition languages,
+   vault providers, memory backends, and tool protocols.  Rather than
+   requiring a schema version change for each new value, ADEF maintains
+   community registries modelled on IANA's expert-review and
+   specification-required registration policies.
+
+   Each registry is a machine-readable JSON file validated against a
+   registry meta-schema.  The schema enum for each extension point is a
+   convenience subset of the registry; registered values with status
+   "standard" are conformant even if not yet reflected in the schema
+   enum.  Values in neither the enum nor the registry MUST use the
+   documented escape hatch (model.provider "custom" with provider_id, or
+   x- extension keys at the document root) rather than inventing
+   unregistered bare enum values.
+
+   The six registries, their extension points, and registration policies
+   are:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 21]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   +==========================+=========================+=============+
+   | Registry                 | Extension point         |Policy       |
+   +==========================+=========================+=============+
+   | providers.json           | model.provider          |Specification|
+   |                          |                         |Required     |
+   +--------------------------+-------------------------+-------------+
+   | capabilities.json        | required_capabilities[] |Expert Review|
+   +--------------------------+-------------------------+-------------+
+   | condition-languages.json | Condition lang          |Specification|
+   |                          |                         |Required     |
+   +--------------------------+-------------------------+-------------+
+   | vault-providers.json     | auth.vault_ref.provider |Specification|
+   |                          |                         |Required     |
+   +--------------------------+-------------------------+-------------+
+   | memory-backends.json     | memory[].backend        |Specification|
+   |                          |                         |Required     |
+   +--------------------------+-------------------------+-------------+
+   | tool-protocols.json      | tools[].protocol        |Standards    |
+   |                          |                         |Action       |
+   +--------------------------+-------------------------+-------------+
+
+                                 Table 2
+
+   Registration policies follow IANA conventions: First Come First
+   Served (unique identifier and one-line description), Specification
+   Required (stable public specification or documentation URL), Expert
+   Review (Editor sign-off confirming orthogonality and scope), and
+   Standards Action (normative schema change in a new MINOR version).
+
+12.  Relationship to Prior Art
+
+   draft-schemacommons-aaif-00 stated that no existing standard for a
+   portable, vendor-neutral agent definition had been found.  That was
+   wrong.  Several efforts have the same or a similar purpose, and at
+   least the first four below were public before it.  The comparison
+   reflects the state of these documents in December 2026.
+
+   Open Agent Specification  [AGENT-SPEC] is a framework-agnostic
+      declarative language for agents and flows, with software
+      development kits and adapters for several frameworks.  It is the
+      closest to ADEF, has more tooling, and models executable flows in
+      more detail.  The editors did not find conformance levels,
+      compliance declarations, or a checkpoint document in its language
+      specification.
+
+   Agent Definition Language (ADL)  [I-D.nederveld-adl] (expired)
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 22]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+      defines a JSON document with identity, model, tools, permissions,
+      data classification, and lifecycle.  Its permissions and data
+      classification are richer than those of ADEF.  The editors did not
+      find multi-agent topology, memory configuration, or provider
+      fallback routing in it.
+
+   AgentSchema  [AGENTSCHEMA] describes prompt agents, workflows, and
+      container agents in YAML, for exchange between Microsoft products.
+
+   Agent File  [AGENT-FILE] serialises a stateful agent, including its
+      memory and message history, in one file.  ADEF separates the
+      definition from the state.
+
+   BRICK  [I-D.sharaf-brick-agent-definition] defines a JSON contract
+      for identity, goals, capabilities, and tool dependencies, and
+      prescribes no model or deployment platform.
+
+   Outcome Binding  [I-D.schrock-ep-outcome-binding] binds signed
+      predicted effects and independent observations to an
+      authorization, and separates indeterminate from divergent results.
+      It is the closest work to Section 9, which instead anchors the
+      expected outcome in the agent definition and makes signatures
+      optional.  [I-D.abak-agent-control-delivery-evidence] covers
+      evidence requirements for control delivery and outcome
+      reconciliation.
+
+   Execution receipts  [I-D.zambo-aer1],
+      [I-D.noa-scitt-ai-agent-receipt],
+      [I-D.emirdag-scitt-ai-agent-execution], and
+      [I-D.xkumakichi-xaip-receipts] define signed records of agent
+      actions.  They address what was done or authorised; outcome
+      verification addresses whether the intended result followed.  A
+      receipt can serve as an evidence item in an outcome verification
+      record.
+
+   Model Context Protocol (MCP)  MCP [MCP] standardises how an agent
+      invokes external tools — the wire protocol for tool calls.  It
+      does not specify what an agent is, how it routes to an LLM, how it
+      manages memory, or how it orchestrates subagents.  ADEF explicitly
+      incorporates MCP as one of its four supported tool protocols.  The
+      two specifications are complementary.
+
+   A2A Agent Card  The A2A Agent Card [A2A] is a minimal discovery
+      document advertising an agent's identity, capability tags, and
+      endpoint URL.  It is deliberately thin.  The identity and skills
+      of an ADEF definition can be projected onto an Agent Card.  A2A
+      addresses agent-to-agent runtime messaging; ADEF addresses
+      portable agent definition.
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 23]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   Agent Persistent State Profile (APS)  [I-D.gaikwad-aps-profile]
+      specifies a storage service class with which a storage system can
+      present itself as suitable for durable agent state.  It operates
+      at the storage layer.  ADEF's Agent State schema (Section 8)
+      operates at the document layer: it describes the record captured
+      from a running agent for pause, resume, or migration.  The two are
+      complementary, and ADEF does not depend on the storage layer
+      beneath a checkpoint.
+
+   OpenTelemetry GenAI Semantic Conventions and OpenInference  ADEF's
+      telemetry block (Section 4.7) does not define the semantics of
+      span attributes.  Two overlapping conventions already exist: the
+      OpenTelemetry GenAI semantic conventions [OTEL-GENAI] and
+      OpenInference [OPENINFERENCE].  ADEF defers span-attribute
+      semantics to whichever of these the executing runtime already
+      speaks, rather than standardising a third, competing vocabulary.
+      Agent observability and audit-event vocabularies more broadly are
+      out of scope for this document.
+
+13.  Security Considerations
+
+   Consumers MUST treat imported tools[].endpoint values as untrusted
+   input and apply capability gating before activating any tool.  An
+   ADEF document from an unknown source could declare a tool endpoint
+   pointing to an attacker-controlled server.
+
+   Secrets MUST NOT appear inline in ADEF documents.  The auth.env_var
+   and auth.vault_ref fields name where the Consumer resolves the
+   secret; they carry a reference, not the credential itself.  Tools
+   that carry inline credential values in any field violate this
+   specification and MUST be rejected.
+
+   The constraints[] array MUST be enforced by the Consumer.  A Consumer
+   that silently drops a constraint is in violation of this
+   specification and may permit harmful agent behaviour.
+
+   Consumers MUST be alert to prompt injection in context[type=url]
+   values fetched at runtime.  Content retrieved from declared URLs
+   SHOULD be sanitised or sandboxed before injection into the agent's
+   context window.
+
+   The compliance.data_residency field MUST be respected.  Routing an
+   agent to a provider whose data centres are outside the declared
+   region violates the compliance contract and may have legal
+   consequences.
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 24]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   Agent State documents contain conversation history and memory
+   contents, which may include personally identifiable information
+   (PII).  The same pii_handling policy declared in the agent definition
+   MUST be applied to Agent State documents at rest and in transit.
+   Agent State documents MUST be transmitted over an encrypted channel.
+
+   The migration_token in Agent State documents and streaming handoffs
+   MUST be a signed, short-lived token with an expiry of at most 15
+   minutes.  The receiving Consumer MUST verify the token signature
+   before accepting the state.  The SHA-256 checksum MUST be verified
+   before restoring state; a mismatch indicates tampering or corruption
+   and the import MUST be rejected.
+
+   The provenance.signature field carries a Base64-encoded Ed25519
+   signature over the canonical JSON of the agent definition.  Consumers
+   receiving agents from untrusted or third-party sources SHOULD verify
+   this signature before execution.
+
+   The stack_trace field in Agent State error blocks SHOULD be stripped
+   before exporting a checkpoint to an external platform to avoid
+   disclosing implementation details.
+
+   Outcome verification records are only as trustworthy as their
+   evidence.  A signature shows who issued a record and a digest shows
+   that stored evidence has not changed; neither shows that the
+   observation was correct.  An executing agent that can write to the
+   declared source can fabricate its own evidence, so authors SHOULD
+   declare a source that the agent cannot alter, and verifiers SHOULD
+   read it with their own credentials.  The declared_at value is
+   asserted by the producer of the record.  A contract in a versioned
+   agent definition, combined with agent_definition_digest, gives
+   stronger assurance that the outcome was declared in advance.  A
+   verified outcome does not show that the agent caused it.
+
+   Evidence often contains personal data.  Records SHOULD refer to
+   evidence rather than copy it.  Evidence URIs MUST NOT contain
+   credentials or signed access tokens, and Consumers MUST treat them as
+   untrusted.
+
+14.  IANA Considerations
+
+   This document has no IANA actions.
+
+   The media type application/x-adef-handoff+ndjson (Section 8.3) and
+   the paths /.well-known/adef-manifest.json and /.well-known/adef-
+   conformance.json are in use by convention and are not registered.
+   Names that start with "x-" are not eligible for registration in the
+   standards tree [RFC6838].  If this work progresses, a future revision
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 25]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   is expected to choose a registrable media type name and to request
+   registration of the well-known URIs [RFC8615].  The registries in
+   Section 11 are operated by the Schema Commons project.
+
+15.  References
+
+15.1.  Normative References
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/info/rfc2119>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/info/rfc8174>.
+
+   [RFC8259]  Bray, T., Ed., "The JavaScript Object Notation (JSON) Data
+              Interchange Format", STD 90, RFC 8259,
+              DOI 10.17487/RFC8259, December 2017,
+              <https://www.rfc-editor.org/info/rfc8259>.
+
+   [RFC8785]  Rundgren, A., Jordan, B., and S. Erdtman, "JSON
+              Canonicalization Scheme (JCS)", RFC 8785,
+              DOI 10.17487/RFC8785, June 2020,
+              <https://www.rfc-editor.org/info/rfc8785>.
+
+   [RFC8949]  Bormann, C. and P. Hoffman, "Concise Binary Object
+              Representation (CBOR)", STD 94, RFC 8949,
+              DOI 10.17487/RFC8949, December 2020,
+              <https://www.rfc-editor.org/info/rfc8949>.
+
+   [RFC9535]  Gössner, S., Normington, G., and C. Bormann, "JSONPath:
+              Query Expressions for JSON", RFC 9535,
+              DOI 10.17487/RFC9535, February 2024,
+              <https://www.rfc-editor.org/info/rfc9535>.
+
+   [JSON-SCHEMA]
+              Wright, A. and H. Andrews, "JSON Schema: A Media Type for
+              Describing JSON Documents", 2022,
+              <https://json-schema.org/draft/2020-12>.
+
+15.2.  Informative References
+
+   [RFC5545]  Desruisseaux, B., Ed., "Internet Calendaring and
+              Scheduling Core Object Specification (iCalendar)",
+              RFC 5545, DOI 10.17487/RFC5545, September 2009,
+              <https://www.rfc-editor.org/info/rfc5545>.
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 26]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   [A2A]      Linux Foundation (Agent2Agent Project), "Agent2Agent
+              Protocol", 2026, <https://github.com/a2aproject/A2A>.
+
+   [MCP]      Model Context Protocol, "Model Context Protocol, Revision
+              2026-07-28", 28 July 2026,
+              <https://modelcontextprotocol.io/
+              specification/2026-07-28>.
+
+   [OTEL]     OpenTelemetry, "OpenTelemetry Specification", 2024,
+              <https://opentelemetry.io/docs/specs/>.
+
+   [W3C-TRACE]
+              W3C, "Trace Context", 2021,
+              <https://www.w3.org/TR/trace-context/>.
+
+   [RFC6838]  Freed, N., Klensin, J., and T. Hansen, "Media Type
+              Specifications and Registration Procedures", BCP 13,
+              RFC 6838, DOI 10.17487/RFC6838, January 2013,
+              <https://www.rfc-editor.org/info/rfc6838>.
+
+   [RFC8615]  Nottingham, M., "Well-Known Uniform Resource Identifiers
+              (URIs)", RFC 8615, DOI 10.17487/RFC8615, May 2019,
+              <https://www.rfc-editor.org/info/rfc8615>.
+
+   [AGENT-SPEC]
+              Oracle, "Open Agent Specification", arXiv:2510.04173,
+              October 2025, <https://github.com/oracle/agent-spec>.
+
+   [AGENTSCHEMA]
+              Microsoft, "AgentSchema", 2025,
+              <https://microsoft.github.io/AgentSchema/>.
+
+   [AGENT-FILE]
+              Letta, "Agent File (.af)", 2025,
+              <https://github.com/letta-ai/agent-file>.
+
+   [I-D.nederveld-adl]
+              Nederveld, T., "Agent Definition Language (ADL)", Work in
+              Progress, Internet-Draft, draft-nederveld-adl-02, 18 March
+              2026, <https://datatracker.ietf.org/doc/html/draft-
+              nederveld-adl-02>.
+
+   [I-D.sharaf-brick-agent-definition]
+              Sharaf, S., "BRICK: Portable Definition and Composition of
+              AI Agents", Work in Progress, Internet-Draft, draft-
+              sharaf-brick-agent-definition-00, 25 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-sharaf-brick-
+              agent-definition-00>.
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 27]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   [I-D.schrock-ep-outcome-binding]
+              Schrock, I., "Outcome Binding for Authorized Actions and
+              Independently Observed Effects", Work in Progress,
+              Internet-Draft, draft-schrock-ep-outcome-binding-00, 28
+              July 2026, <https://datatracker.ietf.org/doc/html/draft-
+              schrock-ep-outcome-binding-00>.
+
+   [I-D.abak-agent-control-delivery-evidence]
+              Abak, A. T., "Evidence Requirements for Agent Control
+              Delivery and Outcome Reconciliation", Work in Progress,
+              Internet-Draft, draft-abak-agent-control-delivery-
+              evidence-02, 11 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-abak-agent-
+              control-delivery-evidence-02>.
+
+   [I-D.zambo-aer1]
+              Zambo, B., "AER-1: A Portable Execution Receipt for AI
+              Agent Tool Calls", Work in Progress, Internet-Draft,
+              draft-zambo-aer1-26, 22 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-zambo-
+              aer1-26>.
+
+   [I-D.noa-scitt-ai-agent-receipt]
+              Toraman, T., "A SCITT Profile for AI-Agent Action
+              Receipts", Work in Progress, Internet-Draft, draft-noa-
+              scitt-ai-agent-receipt-01, 15 August 2026,
+              <https://datatracker.ietf.org/doc/html/draft-noa-scitt-ai-
+              agent-receipt-01>.
+
+   [I-D.emirdag-scitt-ai-agent-execution]
+              Emirdag, P. and D. Feichtinger, "AI Agent Execution
+              Profile of SCITT", Work in Progress, Internet-Draft,
+              draft-emirdag-scitt-ai-agent-execution-01, 12 October
+              2026, <https://datatracker.ietf.org/doc/html/draft-
+              emirdag-scitt-ai-agent-execution-01>.
+
+   [I-D.xkumakichi-xaip-receipts]
+              xkumakichi, "Signed Execution Receipts for AI Agent Tool
+              Calls (XAIP Receipts)", Work in Progress, Internet-Draft,
+              draft-xkumakichi-xaip-receipts-03, 2 July 2026,
+              <https://datatracker.ietf.org/doc/html/draft-xkumakichi-
+              xaip-receipts-03>.
+
+   [I-D.gaikwad-aps-profile]
+              Gaikwad, M., "Agent Persistent State Profile", Work in
+              Progress, Internet-Draft, draft-gaikwad-aps-profile-01, 9
+              August 2026, <https://datatracker.ietf.org/doc/html/draft-
+              gaikwad-aps-profile-01>.
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 28]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+   [OTEL-GENAI]
+              OpenTelemetry, "GenAI Semantic Conventions", 2026,
+              <https://github.com/open-telemetry/semantic-conventions-
+              genai>.
+
+   [OPENINFERENCE]
+              Arize AI, "OpenInference Semantic Conventions", 2026,
+              <https://github.com/Arize-ai/openinference>.
+
+Appendix A.  Deprecated Names
+
+   The following names were used up to version 3.4.  They are deprecated
+   and will be removed in version 4.0.  Consumers MUST accept them
+   throughout version 3.  If both the old and the new name are present,
+   the new name takes precedence.  Version 3.4 schemas reject the new
+   names, so a Producer that targets version 3.4 Consumers should use
+   the old names only.
+
+   +=================================+=================================+
+   | Name                            | Deprecated name                 |
+   +=================================+=================================+
+   | adef_versions                   | aaif_versions                   |
+   +---------------------------------+---------------------------------+
+   | adef_conformance_level          | aaif_conformance_level          |
+   +---------------------------------+---------------------------------+
+   | adef_versions_supported         | aaif_versions_supported         |
+   +---------------------------------+---------------------------------+
+   | /.well-known/adef-manifest.json | /.well-known/aaif-              |
+   |                                 | manifest.json                   |
+   +---------------------------------+---------------------------------+
+   | /.well-known/adef-              | /.well-known/aaif-              |
+   | conformance.json                | conformance.json                |
+   +---------------------------------+---------------------------------+
+   | application/x-adef-             | application/x-aaif-             |
+   | handoff+ndjson                  | handoff+ndjson                  |
+   +---------------------------------+---------------------------------+
+   | adef.agent.* (spans)            | aaif.agent.*                    |
+   +---------------------------------+---------------------------------+
+   | adef_agent_* (metrics)          | aaif_agent_*                    |
+   +---------------------------------+---------------------------------+
+
+                                  Table 3
+
+Acknowledgments
+
+   Outcome verification was prompted by a public proposal, issue #1 in
+   the project's repository.
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 29]
+
+Internet-Draft                    ADEF                     December 2026
+
+
+Author's Address
+
+   Bob van Bussel
+   Observalytics SL
+   Email: bob@observalytics.com
+   URI:   https://schemacommons.org
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 30]

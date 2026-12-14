@@ -1,0 +1,1675 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rfc [
+  <!ENTITY nbsp    "&#160;">
+]>
+<rfc xmlns:xi="http://www.w3.org/2001/XInclude"
+     category="info"
+     docName="draft-schemacommons-adef-00"
+     ipr="trust200902"
+     submissionType="independent"
+     xml:lang="en"
+     version="3">
+
+  <front>
+    <title abbrev="ADEF">Agent Definition and Exchange Format (ADEF)</title>
+    <seriesInfo name="Internet-Draft" value="draft-schemacommons-adef-00"/>
+
+    <author initials="B." surname="van Bussel" fullname="Bob van Bussel">
+      <organization>Observalytics SL</organization>
+      <address>
+        <email>bob@observalytics.com</email>
+        <uri>https://schemacommons.org</uri>
+      </address>
+    </author>
+
+    <date year="2026" month="December" day="14"/>
+    <area>ART</area>
+
+    <keyword>AI agents</keyword>
+    <keyword>multi-agent systems</keyword>
+    <keyword>LLM</keyword>
+    <keyword>interoperability</keyword>
+    <keyword>agent portability</keyword>
+    <keyword>JSON Schema</keyword>
+    <keyword>Model Context Protocol</keyword>
+    <keyword>orchestration</keyword>
+
+    <abstract>
+      <t>
+        The Agent Definition and Exchange Format (ADEF) is an open, vendor-neutral
+        specification for the portable definition of artificial intelligence agents.
+        An ADEF document encapsulates an agent's identity, goal, system instructions,
+        large language model (LLM) provider preferences and fallback routing,
+        multi-agent orchestration topology (sequential pipeline, parallel swarm,
+        dynamic routing, and mid-run handoff), tool catalogue (supporting function,
+        MCP, HTTP, and OpenAPI protocols with structured authentication), memory
+        configuration, runtime policy, OpenTelemetry telemetry settings, LLM-as-judge
+        evaluation criteria, compliance controls including data residency and
+        human-in-the-loop approval, and outcome contracts that state how the result
+        of a run can be checked independently.
+      </t>
+      <t>
+        An agent defined in ADEF can be validated offline, committed to version control,
+        and imported into any
+        conforming runtime.  This document describes the ADEF data model, field semantics,
+        conformance levels, capability negotiation protocol, the companion Agent State
+        checkpoint schema, and the outcome verification record.
+      </t>
+      <t>
+        This document replaces draft-schemacommons-aaif.  The format was previously
+        called the Autonomous Agent Interchange Format (AAIF).
+      </t>
+    </abstract>
+  </front>
+
+  <middle>
+
+    <!-- ============================================================ -->
+    <section anchor="introduction" numbered="true" toc="default">
+      <name>Introduction</name>
+      <t>
+        The multi-agent LLM platform ecosystem, as of late 2026, comprises more than
+        a dozen actively developed frameworks: LangGraph, CrewAI, AutoGen, Open WebUI,
+        Cline, Semantic Kernel, BeeAI, Haystack, DSPy, Agno, and the native agent APIs
+        of OpenAI, Anthropic, and Google.  Each framework has defined its own concept
+        of an agent and its own storage format.  An agent authored for LangGraph cannot
+        be imported directly into CrewAI, and a definition written for Open WebUI is
+        unreadable by AutoGen.
+      </t>
+      <t>
+        This fragmentation has direct operational consequences.  Agent definitions
+        encode business logic: the instructions that shape an AI's persona, the
+        constraints that prevent harmful actions, the tools the agent may call and the
+        authentication credentials it uses, and the compliance rules it must follow.
+        When that logic is locked inside a proprietary format, it cannot be audited
+        independently, is hard to migrate, and cannot easily be
+        shared across team boundaries that use different tooling.  An agent definition
+        is becoming a new kind of compliance artefact, with the same importance as a
+        data processing agreement or terms-of-service document.  It deserves the same
+        portability.
+      </t>
+      <t>
+        Analogous fragmentation problems have been solved before.  Database connectors
+        fragmented until ODBC.  Email clients fragmented until SMTP and MIME.  Calendar
+        applications fragmented until iCalendar <xref target="RFC5545"/>.  Container
+        deployments fragmented until the Open Container Initiative image format.  In
+        every case, the industry converged on a shared definition format because the
+        cost of incompatibility became high enough that a neutral standard was the
+        rational choice for all parties.  The multi-agent LLM market is approaching
+        that inflection point.
+      </t>
+      <t>
+        This document specifies the Agent Definition and Exchange Format (ADEF), a
+        portable, vendor-neutral definition format for AI agents.  ADEF standardises
+        the declaration of an agent — its identity, capabilities, and constraints —
+        not its execution loop, so that a definition created in one runtime can be
+        imported and executed in another conforming runtime.  Other formats with a
+        similar purpose exist; <xref target="relationship-prior-art"/> compares them.
+      </t>
+
+      <section anchor="name-change" numbered="true" toc="default">
+        <name>Change of Name</name>
+        <t>
+          Up to version 3.4 this format was called the Autonomous Agent Interchange
+          Format (AAIF) and was described in draft-schemacommons-aaif.  It is
+          unrelated to the Agentic AI Foundation, a Linux Foundation project that
+          uses the acronym AAIF.  The identifier "SC-006", the schema identifiers and
+          the vocabulary URIs have not changed.  Identifiers that contained "aaif"
+          now contain "adef"; <xref target="aliases"/> lists the old names, which
+          remain valid throughout version 3.
+        </t>
+        <t>
+          Compared with draft-schemacommons-aaif-00, this document adds outcome
+          verification (<xref target="outcome-verification"/>), corrects the
+          comparison with prior art and the description of MCP endpoints, and
+          withdraws the request to register a media type.
+        </t>
+      </section>
+
+      <section anchor="requirements-language" numbered="true" toc="default">
+        <name>Requirements Language</name>
+        <t>
+          The key words "<bcp14>MUST</bcp14>", "<bcp14>MUST NOT</bcp14>",
+          "<bcp14>REQUIRED</bcp14>", "<bcp14>SHALL</bcp14>",
+          "<bcp14>SHALL NOT</bcp14>", "<bcp14>SHOULD</bcp14>",
+          "<bcp14>SHOULD NOT</bcp14>", "<bcp14>RECOMMENDED</bcp14>",
+          "<bcp14>NOT RECOMMENDED</bcp14>", "<bcp14>MAY</bcp14>", and
+          "<bcp14>OPTIONAL</bcp14>" in this document are to be interpreted as
+          described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/>
+          when, and only when, they appear in all capitals, as shown here.
+        </t>
+      </section>
+
+      <section anchor="scope" numbered="true" toc="default">
+        <name>Scope</name>
+        <t>
+          ADEF is in scope for: agent name, goal, and system instructions; LLM
+          provider preferences and multi-provider fallback routing; tool catalogue
+          with protocol and authentication declarations; memory backend configuration;
+          multi-agent orchestration topology; runtime policy (timeout, retry, concurrency);
+          telemetry endpoints; evaluation criteria and golden test cases; compliance
+          controls (data residency, PII handling, human-in-the-loop approval, audit
+          logging); outcome contracts and outcome verification records; and agent
+          provenance including cryptographic signature.
+        </t>
+        <t>
+          ADEF is out of scope for: the agent execution loop itself; billing and
+          metering; provider-specific internal optimisations; and streaming response
+          wire formats between an agent and an end user (as opposed to agent-to-agent
+          state handoff, which is in scope for the Agent State schema described in
+          <xref target="agent-state"/>).
+        </t>
+      </section>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="terminology" numbered="true" toc="default">
+      <name>Terminology</name>
+      <dl newline="false" spacing="normal">
+        <dt>ADEF document</dt>
+        <dd>
+          A JSON (or CBOR, see <xref target="binary-encoding"/>) instance conforming
+          to one of the five ADEF schemas: agent definition, Agent State, platform
+          manifest, conformance report, or outcome verification record.
+        </dd>
+        <dt>Agent definition</dt>
+        <dd>
+          The primary ADEF document type: the complete portable declaration of one
+          agent, validated against agent.schema.json.
+        </dd>
+        <dt>Producer</dt>
+        <dd>
+          Software that emits ADEF documents (an exporter from a native agent
+          framework).
+        </dd>
+        <dt>Consumer</dt>
+        <dd>
+          Software that imports an ADEF document and executes or enforces it (a
+          runtime).
+        </dd>
+        <dt>Conformance level</dt>
+        <dd>
+          One of the seven cumulative conformance levels defined in
+          <xref target="conformance"/> that a Producer or Consumer claims.
+        </dd>
+        <dt>Condition</dt>
+        <dd>
+          The structured-or-string routing and gating type used in orchestration
+          handoff conditions, subagent selection predicates, event filters, and
+          human-in-the-loop triggers.  See <xref target="conditions"/>.
+        </dd>
+        <dt>Capability</dt>
+        <dd>
+          A dot-namespaced runtime feature string an agent may declare as required
+          via agent.required_capabilities[] and a platform may advertise in its
+          Platform Manifest.  See <xref target="capability-negotiation"/>.
+        </dd>
+        <dt>Platform Manifest</dt>
+        <dd>
+          A machine-readable ADEF document (platform-manifest.schema.json) published
+          by a runtime that declares its supported capabilities, conformance level, and
+          intake endpoint.
+        </dd>
+        <dt>Outcome contract</dt>
+        <dd>
+          A result declared before a run, with the source and method used to check it
+          afterwards.  See <xref target="outcome-verification"/>.
+        </dd>
+      </dl>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="design-principles" numbered="true" toc="default">
+      <name>Design Principles</name>
+      <t>ADEF is built on seven design principles:</t>
+      <ol spacing="normal" type="1">
+        <li>
+          <strong>Declare, don't bind.</strong>  Model and tools are preferences;
+          Consumers <bcp14>MAY</bcp14> substitute equivalent alternatives when the
+          declared option is unavailable.
+        </li>
+        <li>
+          <strong>Provider-agnostic routing.</strong>  The fallback chain and routing
+          strategy express intent across any LLM provider without hard-coding one.
+          The consumer implements the routing layer.
+        </li>
+        <li>
+          <strong>Tool-protocol agnostic.</strong>  Function, MCP <xref target="MCP"/>,
+          HTTP, and OpenAPI tool protocols are supported in a unified tool object.
+        </li>
+        <li>
+          <strong>Safety first-class.</strong>  Constraints and compliance fields are
+          normative; Consumers <bcp14>MUST</bcp14> enforce them.  Silent constraint
+          stripping is a conformance violation.
+        </li>
+        <li>
+          <strong>Composable.</strong>  Context schema references can point at other
+          open standards; orchestration subagent references link to other ADEF
+          definitions by UUID or URI.
+        </li>
+        <li>
+          <strong>Verifiable.</strong>  The provenance.signature field allows Consumers
+          to cryptographically verify an agent's origin before execution.
+        </li>
+        <li>
+          <strong>Observable by default.</strong>  Telemetry and evaluation blocks are
+          first-class fields, not optional afterthoughts.  Observability is opt-out,
+          not opt-in.
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="document-structure" numbered="true" toc="default">
+      <name>ADEF Document Structure</name>
+      <t>
+        An ADEF agent definition is a JSON object validated against the ADEF agent
+        schema (JSON Schema draft 2020-12 <xref target="JSON-SCHEMA"/>).  The minimum
+        conformant document has three fields:
+      </t>
+      <artwork name="" type="" align="left" alt=""><![CDATA[
+{
+  "sc_standard": "SC-006",
+  "agent": {
+    "name": "Example Agent",
+    "goal": "Assist users with their enquiries."
+  }
+}
+]]></artwork>
+
+      <t>
+        The full object model is organised as a tree with a root that carries
+        document-level metadata, an agent block containing the operational declaration,
+        and a provenance block:
+      </t>
+
+      <artwork name="" type="" align="left" alt=""><![CDATA[
+AgentDefinition (root)
+  sc_standard     "SC-006"  (required)
+  sc_version      string (semver, default "3.5.0")
+  agent_id        string (UUID, stable across import/export)
+  status          draft | active | deprecated
+  tags[]          string[]
+  agent
+    name / version / description / goal / instructions / skills[]
+    required_capabilities[]   (capability negotiation)
+    model
+      provider / preferred / provider_id / base_url
+      fallbacks[]             (ordered multi-provider fallback chain)
+      routing_strategy        cost | latency | quality | round_robin
+      min_context_tokens      (routing guard)
+      params / params.extended / response_format
+    orchestration
+      role      orchestrator | worker | evaluator | router | synthesizer
+      subagents[] / handoff[] / pipeline[]
+      parallel_execution / max_iterations / consensus
+    context[]               (RAG sources: text / file / url / dataset)
+    tools[]                 (tool catalogue)
+    memory[]                (scopes and backends)
+    constraints[]           (hard guardrails, enforced by runtime)
+    outcome_contracts[]     (intended results and how to check them)
+    io                      (input/output schemas, streaming, mode)
+    events                  (triggers and lifecycle hooks)
+    runtime                 (timeout, retries, concurrency, queue)
+    telemetry               (OTEL tracing, metrics, OTLP endpoint)
+    evaluation              (LLM-as-judge, metrics, test cases)
+    compliance              (safety_level, data_residency, PII, audit)
+  provenance
+    authored_by / source_platform / created_at / updated_at
+    license / sc_refs[] / signature
+]]></artwork>
+
+      <section anchor="root-fields" numbered="true" toc="default">
+        <name>Root and Identity Fields</name>
+        <t>
+          The sc_standard field <bcp14>MUST</bcp14> be the string "SC-006".  This
+          serves as the document type discriminator.
+        </t>
+        <t>
+          The agent_id field is a UUID assigned once at agent creation.  It
+          <bcp14>MUST NOT</bcp14> change on import, export, or version bump.  Consumers
+          <bcp14>SHOULD</bcp14> use it as the canonical deduplication key.
+        </t>
+        <t>
+          The status field reflects the agent definition's lifecycle: "draft" (under
+          development), "active" (production-ready), or "deprecated" (retained for
+          back-compat only).  Consumers <bcp14>MAY</bcp14> refuse to execute
+          "deprecated" agents.
+        </t>
+      </section>
+
+      <section anchor="model-routing" numbered="true" toc="default">
+        <name>LLM Provider Routing</name>
+        <t>
+          The agent.model block expresses routing intent rather than a hard binding
+          to a specific model.  A conforming Consumer <bcp14>MUST</bcp14> implement
+          the following routing algorithm:
+        </t>
+        <ol spacing="normal" type="1">
+          <li>
+            Attempt the primary route: model.provider and model.preferred.
+          </li>
+          <li>
+            If the primary provider is unavailable or rate-limited, walk
+            model.fallbacks[] in declared order.  Each fallback entry carries its own
+            provider, model identifier, and an optional cost ceiling
+            (max_cost_usd_per_1k_tokens).
+          </li>
+          <li>
+            Apply model.routing_strategy when multiple models are equally available:
+            "cost" selects the cheapest model meeting min_context_tokens; "latency"
+            selects the fastest by observed p50; "quality" selects the highest
+            benchmark score by platform-defined ranking; "round_robin" distributes
+            load evenly; "preferred_first" always tries the declared order before
+            optimising.
+          </li>
+          <li>
+            Never route to a model whose context window is smaller than
+            model.min_context_tokens.
+          </li>
+        </ol>
+        <t>
+          The model.provider field enumerates 16 standard providers: openai,
+          anthropic, google, vertex_ai, mistral, cohere, groq, ollama, azure_openai,
+          bedrock, huggingface, together, fireworks, deepseek, xai, openrouter.
+          For providers not in the enumeration (gateway proxies, self-hosted
+          deployments, or new entrants), authors set model.provider to "custom" and
+          supply model.provider_id (a stable string identifier, e.g. "copilot" or
+          "litellm") and optionally model.base_url (an OpenAI-compatible API base URL).
+          This keeps the standard open-ended without enum churn for each new gateway.
+        </t>
+        <t>
+          The model.params.extended field is an open object that carries provider-specific
+          parameters not covered by standard fields (e.g. extended thinking budget for
+          Anthropic models).  The Consumer forwards these verbatim to the provider API
+          and <bcp14>MUST NOT</bcp14> validate their contents.
+        </t>
+      </section>
+
+      <section anchor="orchestration" numbered="true" toc="default">
+        <name>Orchestration Topology</name>
+        <t>
+          ADEF defines five agent roles and four topology patterns that cover the
+          majority of multi-agent LLM architectures observed in production.
+        </t>
+        <t>The five roles are:</t>
+        <ul spacing="normal">
+          <li>orchestrator — coordinates subagents and aggregates results.</li>
+          <li>worker — executes a specific task assigned by an orchestrator.</li>
+          <li>evaluator — scores or judges the output of other agents.</li>
+          <li>router — examines input and dispatches to appropriate specialists.</li>
+          <li>synthesizer — merges outputs from parallel workers into a single result.</li>
+        </ul>
+        <t>The four topology patterns are:</t>
+        <dl newline="false" spacing="normal">
+          <dt>Sequential pipeline</dt>
+          <dd>
+            Each agent's output is the next agent's input.  Declared via
+            orchestration.pipeline[] (an ordered list of subagent aliases).
+            Used when tasks have clear sequential dependency order.
+          </dd>
+          <dt>Parallel swarm (fan-out/fan-in)</dt>
+          <dd>
+            An orchestrator fans out to multiple workers simultaneously; a synthesizer
+            merges results.  Enabled by setting orchestration.parallel_execution to
+            true.  An optional consensus mechanism (majority_vote, best_of_n, referee,
+            first_success) governs how the synthesizer resolves disagreement.
+          </dd>
+          <dt>Dynamic routing</dt>
+          <dd>
+            A router agent examines the input and dispatches to the appropriate
+            specialist.  Each entry in orchestration.subagents[] carries a "when"
+            Condition (see <xref target="conditions"/>) that governs selection.
+          </dd>
+          <dt>Mid-run handoff</dt>
+          <dd>
+            Any agent can delegate mid-run to another agent using orchestration.handoff[].
+            The handoff entry declares a Condition, a target agent reference, and flags
+            controlling whether context and memory are passed to the receiving agent.
+          </dd>
+        </dl>
+        <t>
+          These patterns compose freely.  A pipeline step can itself be a swarm; a
+          swarm worker can trigger a handoff.  The orchestration.max_iterations field
+          provides a loop guard (default 10) that the Consumer
+          <bcp14>MUST</bcp14> enforce.
+        </t>
+      </section>
+
+      <section anchor="tools" numbered="true" toc="default">
+        <name>Tool Definitions</name>
+        <t>
+          Each entry in agent.tools[] declares a tool in one of four protocols:
+        </t>
+        <dl newline="false" spacing="normal">
+          <dt>function</dt>
+          <dd>
+            An in-process callable.  The parameters_schema is forwarded as-is to the
+            model's function-calling API (OpenAI, Anthropic, and Gemini formats are
+            all compatible).  No endpoint is required.
+          </dd>
+          <dt>mcp</dt>
+          <dd>
+            A Model Context Protocol <xref target="MCP"/> server.  The endpoint is
+            either the URL of the server's Streamable HTTP endpoint, or the form
+            mcp://server-name, optionally followed by a path.  The latter names a
+            server that is configured on the importing platform, for example one that
+            runs locally over stdio.  It is a convention of this document, not a
+            transport or URI scheme defined by MCP.  The Consumer <bcp14>MUST</bcp14>
+            resolve the name through its own configuration and
+            <bcp14>MUST</bcp14> report a name it cannot resolve.  Negotiation of the
+            MCP protocol revision is left to the Consumer's MCP client.
+          </dd>
+          <dt>http</dt>
+          <dd>
+            A raw REST endpoint.  The Consumer constructs a request using
+            parameters_schema as the request body schema.
+          </dd>
+          <dt>openapi</dt>
+          <dd>
+            An OpenAPI 3.x specification URL or local path.  The Consumer parses the
+            spec, exposes all or selected operations as tools, and handles
+            authentication via the spec's securitySchemes combined with the ADEF
+            auth block.
+          </dd>
+        </dl>
+        <t>
+          Every tool entry <bcp14>MAY</bcp14> carry a structured auth block.  The
+          auth.type field names the authentication mechanism (bearer, api_key, oauth2,
+          aws_sigv4, basic, mtls, or none).  Secrets <bcp14>MUST NOT</bcp14> appear
+          inline in the ADEF document.  The auth.env_var field names an environment
+          variable whose value the Consumer resolves at runtime.  The auth.vault_ref
+          field (introduced in v2.1) provides a structured reference to a secret in an
+          external vault — AWS Secrets Manager, HashiCorp Vault, Azure Key Vault, GCP
+          Secret Manager, or 1Password — identified by provider, path, key, and optional
+          version.  When both env_var and vault_ref are declared, vault_ref takes
+          precedence.
+        </t>
+        <t>
+          Additional per-tool fields control cache_ttl_seconds (cache successful
+          responses), timeout_seconds (per-call timeout), and rate_limit
+          (requests_per_minute and tokens_per_minute).
+        </t>
+      </section>
+
+      <section anchor="memory" numbered="true" toc="default">
+        <name>Memory Configuration</name>
+        <t>
+          ADEF distinguishes four memory scopes reflecting fundamentally different
+          retention and privacy requirements:
+        </t>
+        <ul spacing="normal">
+          <li>
+            user — persists across sessions for a single user.  <bcp14>MUST NOT</bcp14>
+            be shared across user boundaries.
+          </li>
+          <li>
+            session — scoped to a single conversation session.
+            <bcp14>MUST NOT</bcp14> outlive the session boundary.
+          </li>
+          <li>task — scoped to a single agentic task execution.</li>
+          <li>long_term — persistent storage across users and sessions.</li>
+        </ul>
+        <t>
+          Each memory entry declares a backend from the standard vocabulary:
+          in_memory, redis, postgres, sqlite, pinecone, weaviate, qdrant, chroma,
+          or custom.  Vector backends additionally declare an embedding_model, a
+          retrieval_strategy (similarity, keyword, hybrid, or recency), and top_k
+          (number of items to retrieve per query, default 5).  A ttl_seconds field
+          controls expiry; zero means never expire.
+        </t>
+      </section>
+
+      <section anchor="runtime" numbered="true" toc="default">
+        <name>Runtime Configuration</name>
+        <t>
+          The agent.runtime block declares production safety controls.  A Consumer
+          <bcp14>MUST</bcp14> abort execution after runtime.timeout_seconds and return
+          a structured error.  A Consumer <bcp14>MUST NOT</bcp14> exceed
+          runtime.concurrency simultaneous instances.  The retry policy is controlled
+          by max_retries and retry_backoff (fixed, linear, or exponential; default
+          exponential).
+        </t>
+        <t>
+          The runtime.async_execution flag enables a Consumer to return a job ID
+          immediately and execute in the background.  The runtime.queue field names
+          a work queue for async execution.
+        </t>
+      </section>
+
+      <section anchor="telemetry" numbered="true" toc="default">
+        <name>Telemetry</name>
+        <t>
+          The agent.telemetry block declares OpenTelemetry <xref target="OTEL"/>
+          configuration.  A Consumer with telemetry.tracing set to true
+          <bcp14>SHOULD</bcp14> emit the following spans per agent run:
+        </t>
+        <ul spacing="normal">
+          <li>adef.agent.run (root) — with agent.id, agent.name, agent.version, model.provider, model.name attributes.</li>
+          <li>adef.agent.tool_call (child) — with tool.name, tool.protocol, tool.endpoint.</li>
+          <li>adef.agent.llm_call (child) — with llm.model, llm.provider, llm.input_tokens, llm.output_tokens.</li>
+          <li>adef.agent.memory_read and adef.agent.memory_write — with memory.scope, memory.backend.</li>
+          <li>adef.agent.handoff — with target_agent.id, pass_context.</li>
+        </ul>
+        <t>
+          The telemetry.otlp_endpoint field specifies the OTLP collector endpoint.
+          If omitted, the Consumer falls back to its platform default.  W3C Trace
+          Context <xref target="W3C-TRACE"/> propagation uses the header named in
+          telemetry.trace_context_header (default "traceparent").
+        </t>
+      </section>
+
+      <section anchor="evaluation" numbered="true" toc="default">
+        <name>Evaluation</name>
+        <t>
+          The agent.evaluation block enables CI/CD quality gating.  The judge_model
+          field names the LLM used to evaluate agent outputs (recommended to be at
+          least as capable as the agent model).  The metrics[] array declares name and
+          threshold pairs; standard metric names are: faithfulness, relevance,
+          coherence, toxicity, hallucination_rate, task_completion, latency_ms,
+          cost_usd_per_run, and tool_call_accuracy.  The test_cases[] array provides
+          golden test inputs with expected outputs and rubric criteria.  A Consumer
+          running CI evaluation <bcp14>SHOULD</bcp14> gate promotion to
+          "status: active" on all threshold conditions being met.
+        </t>
+      </section>
+
+      <section anchor="compliance-block" numbered="true" toc="default">
+        <name>Compliance Controls</name>
+        <t>
+          The agent.compliance block encodes legal and operational requirements that
+          travel with the agent definition and cannot be silently dropped on import.
+        </t>
+        <dl newline="false" spacing="normal">
+          <dt>safety_level</dt>
+          <dd>
+            One of: minimal, standard, strict, regulated.  Governs Consumer behaviour
+            on unsatisfied capabilities (see <xref target="capability-negotiation"/>)
+            and constraint violations.
+          </dd>
+          <dt>data_residency</dt>
+          <dd>
+            One of: global, EU, US, UK, APAC, custom.  A Consumer
+            <bcp14>MUST</bcp14> route only to LLM providers with data centres in
+            the declared region.
+          </dd>
+          <dt>pii_handling</dt>
+          <dd>
+            One of: none, detect, anonymize, encrypt, reject.  Applied to memory items
+            and tool outputs by the Consumer.
+          </dd>
+          <dt>audit_log</dt>
+          <dd>
+            Boolean.  When true, the Consumer <bcp14>MUST</bcp14> maintain an
+            append-only, tamper-evident log of all invocations.
+          </dd>
+          <dt>human_in_the_loop</dt>
+          <dd>
+            Object with enabled, trigger (a Condition), and timeout_seconds.  When
+            enabled is true, the Consumer <bcp14>MUST</bcp14> obtain human approval
+            before executing any write tool call.  The trigger Condition allows scoping
+            the gate to specific actions.
+          </dd>
+        </dl>
+      </section>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="conditions" numbered="true" toc="default">
+      <name>Condition Expressions</name>
+      <t>
+        Several ADEF fields gate routing or execution: orchestration.subagents[].when,
+        orchestration.handoff[].condition, events.triggers[].filter, and
+        compliance.human_in_the_loop.trigger.  Each accepts a Condition value in one
+        of two forms.
+      </t>
+      <t>
+        The structured form (<bcp14>RECOMMENDED</bcp14>) is an object naming an expression language
+        and an expression string:
+      </t>
+      <artwork name="" type="" align="left" alt=""><![CDATA[
+{
+  "lang": "jsonpath",
+  "expr": "$.task.type",
+  "nl": "task type is code_review"
+}
+]]></artwork>
+      <t>Supported languages are:</t>
+      <ul spacing="normal">
+        <li>jsonpath — JSONPath query <xref target="RFC9535"/>; truthy if the result is non-empty.</li>
+        <li>jmespath — JMESPath query; truthy if the result is truthy.</li>
+        <li>cel — Common Expression Language boolean expression.</li>
+        <li>jsonlogic — JsonLogic rule object evaluated against the payload.</li>
+        <li>always — constant true (omit expr).</li>
+        <li>never — constant false (omit expr).</li>
+      </ul>
+      <t>
+        The optional nl field is a human-readable description for logs and UIs.  It
+        is advisory; the structured expr is authoritative.
+      </t>
+      <t>
+        The string form is also accepted for authoring convenience and backward
+        compatibility.  A bare string is a hint only — different runtimes interpret it
+        differently (or via an LLM) — and <bcp14>MUST NOT</bcp14> be relied upon for
+        portable, reproducible routing.  Consumers <bcp14>SHOULD</bcp14> emit a
+        portability warning when routing on a string condition.
+      </t>
+      <t>
+        A Consumer that supports a declared lang <bcp14>MUST</bcp14> evaluate the
+        structured form deterministically and <bcp14>MUST NOT</bcp14> fall back to
+        LLM interpretation of nl.  A Consumer that does not support a declared lang
+        <bcp14>MUST</bcp14> treat the condition as unsatisfied and apply the same
+        behaviour as an unsatisfied required_capability per the agent's safety_level.
+      </t>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="conformance" numbered="true" toc="default">
+      <name>Conformance Levels</name>
+      <t>
+        ADEF defines seven cumulative conformance levels.  Conformance is self-certified
+        against the public test suite (tests/conformance/ in the reference repository).
+        There is no central certifying authority; credibility comes from the claim being
+        machine-checkable against publicly available test fixtures.
+      </t>
+      <table align="center">
+        <thead>
+          <tr>
+            <th align="left">Level</th>
+            <th align="left">Requirements</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Core</td>
+            <td>Validates against agent schema; agent.name and agent.goal present.</td>
+          </tr>
+          <tr>
+            <td>Tooled</td>
+            <td>Core + at least one tool with parameters_schema.</td>
+          </tr>
+          <tr>
+            <td>Portable</td>
+            <td>Tooled + constraints[] non-empty + resolvable tools[].endpoint.</td>
+          </tr>
+          <tr>
+            <td>Multi-agent</td>
+            <td>Portable + orchestration.role declared + at least one subagent reference or handoff rule.</td>
+          </tr>
+          <tr>
+            <td>Observable</td>
+            <td>Portable + telemetry.tracing true + at least one evaluation metric with threshold.</td>
+          </tr>
+          <tr>
+            <td>Enterprise</td>
+            <td>Observable + compliance.safety_level declared + compliance.audit_log true + provenance.signature present.</td>
+          </tr>
+          <tr>
+            <td>Stateful</td>
+            <td>Enterprise + required_capabilities[] includes state.checkpoint + Agent State checkpoints supported.</td>
+          </tr>
+        </tbody>
+      </table>
+      <t>
+        Conformance is per level and per direction.  A Producer at level L exports ADEF
+        documents that validate against the schema and satisfy the level-L predicates.
+        A Consumer at level L imports and honours every construct required at that level,
+        including the normative <bcp14>MUST</bcp14> statements for that level.
+      </t>
+      <t>
+        The Stateful level is deliberately advanced.  It introduces Agent State
+        checkpoints, cross-platform migration, and streaming handoff (see
+        <xref target="agent-state"/>).  Consumers <bcp14>SHOULD</bcp14> achieve
+        Enterprise conformance before implementing Stateful.  Enterprise conformance
+        is meaningful on its own; Stateful is not a prerequisite for it.
+      </t>
+      <t>
+        Conformance reports validate against schema/conformance-report.schema.json and
+        are published at the path /.well-known/adef-conformance.json.
+      </t>
+      <t>
+        Outcome verification (<xref target="outcome-verification"/>) is optional and is
+        not part of any conformance level.
+      </t>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="capability-negotiation" numbered="true" toc="default">
+      <name>Capability Negotiation</name>
+      <t>
+        The agent.required_capabilities[] field declares what an agent requires from
+        its executing runtime.  A Consumer <bcp14>MUST</bcp14> check all declared
+        capabilities before accepting an agent definition.
+      </t>
+      <t>
+        Capabilities use a dot-namespaced string format: category.capability.
+        Standard categories and example identifiers:
+      </t>
+      <ul spacing="normal">
+        <li>tool — tool.function, tool.mcp, tool.http, tool.openapi</li>
+        <li>memory — memory.vector, memory.redis, memory.postgres, memory.pinecone, memory.qdrant</li>
+        <li>orchestration — orchestration.parallel, orchestration.handoff, orchestration.pipeline, orchestration.consensus</li>
+        <li>telemetry — telemetry.otel</li>
+        <li>compliance — compliance.data_residency, compliance.hitl, compliance.audit_log</li>
+        <li>auth — auth.vault</li>
+        <li>io — io.streaming, io.async, io.batch</li>
+        <li>state — state.checkpoint, state.restore</li>
+      </ul>
+      <t>
+        The Consumer behaviour on an unsatisfied capability depends on the agent's
+        compliance.safety_level:
+      </t>
+      <ul spacing="normal">
+        <li>minimal — log a warning and continue; the capability is silently skipped.</li>
+        <li>standard — import the agent with a warning; disable the dependent feature.</li>
+        <li>strict — <bcp14>MUST</bcp14> reject the import with a descriptive error listing unsatisfied capabilities.</li>
+        <li>regulated — <bcp14>MUST</bcp14> reject the import; the failure <bcp14>MUST</bcp14> be audit-logged.</li>
+      </ul>
+      <t>
+        Consumers <bcp14>SHOULD</bcp14> publish a machine-readable Platform Manifest
+        at the path /.well-known/adef-manifest.json.  The manifest
+        advertises the platform's supported capabilities, conformance level, ADEF
+        versions supported, and an intake endpoint (platform.intake_endpoint) for
+        posting agent definitions.  Orchestrators and CI/CD systems can fetch this
+        manifest to perform capability negotiation before dispatching an agent.
+      </t>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="agent-state" numbered="true" toc="default">
+      <name>Agent State and Checkpointing</name>
+      <t>
+        ADEF v3 introduces a companion schema, agent-state.schema.json, for capturing,
+        serialising, and restoring the complete execution state of a running agent.
+        This enables three primary use cases: pause and resume on the same platform,
+        cross-platform live migration, and crash recovery without full conversation
+        replay.
+      </t>
+
+      <section anchor="state-document" numbered="true" toc="default">
+        <name>Agent State Document</name>
+        <t>
+          An Agent State document carries the following fields:
+        </t>
+        <ul spacing="normal">
+          <li>state_id — a UUID uniquely identifying this checkpoint.</li>
+          <li>agent_id — links to the originating agent definition.</li>
+          <li>run_id — groups all checkpoints for one execution run.</li>
+          <li>checkpoint_at — UTC timestamp of capture (ISO 8601).</li>
+          <li>status — one of: running, paused, awaiting_approval, awaiting_tool_result, completed, failed, migrating.</li>
+          <li>iteration — current agentic loop count; the Consumer <bcp14>MUST</bcp14> enforce max_iterations on restore.</li>
+          <li>pipeline_position — current_step, completed_steps[], remaining_steps[], current_subagent, parallel_slot.</li>
+          <li>conversation[] — full message history; truncate from the oldest end on restore if the model context window is smaller.</li>
+          <li>memory_snapshot[] — all in-scope memory items; vector embeddings are NOT serialised and are re-computed on restore.</li>
+          <li>pending_tool_calls[] — in-flight or queued tool calls; the Consumer re-issues or marks them timed-out on restore.</li>
+          <li>subagent_states[] — per-subagent summaries; active subagents export their own Agent State documents for deep migration.</li>
+          <li>variables — named task-scope key-value pairs.</li>
+          <li>approval_request — present when status is "awaiting_approval"; carries trigger description and timeout.</li>
+          <li>error — present when status is "failed"; carries code, message, step, retries_remaining.</li>
+          <li>provenance — source_platform, migration_token, and a SHA-256 hex checksum of the canonical JSON (excluding the checksum field).</li>
+        </ul>
+      </section>
+
+      <section anchor="migration-protocol" numbered="true" toc="default">
+        <name>Cross-Platform Migration Protocol</name>
+        <t>A cross-platform migration follows seven steps:</t>
+        <ol spacing="normal" type="1">
+          <li>Source platform captures Agent State (status "paused" or "migrating").</li>
+          <li>Source platform issues a short-lived migration_token (signed, expiry at most 15 minutes).</li>
+          <li>Agent State document is transferred to the receiving platform out-of-band (API, file, message queue).</li>
+          <li>Receiving platform verifies the SHA-256 checksum, the migration_token signature, and that agent_id matches a known agent definition.</li>
+          <li>Receiving platform imports the state: loads memory, restores conversation, resumes at pipeline_position.current_step.</li>
+          <li>Receiving platform re-issues pending_tool_calls still in-flight or marks them timed-out.</li>
+          <li>Execution resumes.</li>
+        </ol>
+      </section>
+
+      <section anchor="streaming-handoff" numbered="true" toc="default">
+        <name>Streaming Handoff Wire Format</name>
+        <t>
+          For uninterrupted mid-generation migration, ADEF v3 defines a streaming
+          handoff wire format:
+        </t>
+        <artwork name="" type="" align="left" alt=""><![CDATA[
+Content-Type: application/x-adef-handoff+ndjson
+]]></artwork>
+        <t>
+          Each line is a newline-delimited JSON object with a "type" discriminator.
+          Message types are: handoff_init, context_chunk, memory_item, pipeline_state,
+          pending_tool, subagent_ref, handoff_complete, and handoff_error.
+        </t>
+        <t>
+          The stream <bcp14>MUST</bcp14> be transmitted over TLS (HTTPS or WSS);
+          plaintext streaming handoffs are non-conformant.  The receiving Consumer
+          <bcp14>MUST</bcp14> verify the migration_token in the handoff_init message
+          before processing subsequent messages.  If a handoff_error message is received,
+          the Consumer <bcp14>MUST</bcp14> discard all accumulated state and
+          <bcp14>MUST NOT</bcp14> resume execution.  The SHA-256 checksum in
+          handoff_complete <bcp14>MUST</bcp14> be verified against the reconstructed
+          Agent State before execution resumes.
+        </t>
+      </section>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="outcome-verification" numbered="true" toc="default">
+      <name>Outcome Verification</name>
+      <t>
+        A run can finish without errors while the result it was meant to bring about
+        never happens: a mail API accepts a message that the recipient never receives.
+        A trace shows what the agent did, and an evaluation scores what the agent
+        produced.  Neither shows whether the intended result occurred.
+      </t>
+      <t>
+        Outcome verification is an <bcp14>OPTIONAL</bcp14> feature with two parts:
+        outcome contracts, which state before a run what should be true afterwards and
+        how that is checked, and outcome verification records, which state what an
+        independent check found.  The record is separate from the execution trace and
+        links to it.
+      </t>
+
+      <section anchor="outcome-declaration" numbered="true" toc="default">
+        <name>Declaring an Outcome</name>
+        <t>
+          An outcome <bcp14>MUST</bcp14> be declared before the run starts, either as
+          an entry in agent.outcome_contracts[] of the agent definition or, for one run
+          only, as the run_contract object of the record.  An outcome contract has
+          these fields:
+        </t>
+        <dl newline="false" spacing="normal">
+          <dt>id</dt>
+          <dd>Identifier, unique within the agent definition.</dd>
+          <dt>expected_outcome</dt>
+          <dd>The state of the world that should hold if the run achieved its purpose.</dd>
+          <dt>source</dt>
+          <dd>The name of the system, service, or role to consult.</dd>
+          <dt>source_type</dt>
+          <dd>One of: target_system, independent_monitor, third_party, human.</dd>
+          <dt>method</dt>
+          <dd>How the source is checked, precisely enough for another party to repeat it.</dd>
+          <dt>window</dt>
+          <dd>
+            Optional.  opens_after_seconds and closes_after_seconds, counted from the
+            end of the run.  Before the window opens, absence of the outcome proves
+            nothing; after it closes, the source can no longer be relied on.
+          </dd>
+        </dl>
+        <t>
+          A run_contract object has the same fields, with declared_at (a timestamp) in
+          place of id.  A change to a contract in an agent definition
+          <bcp14>MUST</bcp14> come with a new agent.version.
+        </t>
+      </section>
+
+      <section anchor="outcome-record" numbered="true" toc="default">
+        <name>Outcome Verification Record</name>
+        <t>
+          A record covers one outcome of one run and validates against
+          outcome-verification.schema.json.  The following example refers to a contract
+          in the agent definition:
+        </t>
+        <sourcecode type="json"><![CDATA[
+{
+  "sc_standard": "SC-006",
+  "sc_version": "3.5.0",
+  "verification_id": "9a1b2c3d-0002-4000-8000-000000000002",
+  "agent_id": "a1b2c3d4-0001-4000-8000-000000000001",
+  "agent_version": "1.3.0",
+  "run_id": "e8f9a0b1-5678-4000-8000-000000000003",
+  "run_started_at": "2026-12-08T09:00:00Z",
+  "run_ended_at": "2026-12-08T09:02:41Z",
+  "contract_id": "reminders-accepted",
+  "verifier": { "type": "system", "id": "delivery-audit" },
+  "verdict": "not_achieved",
+  "verified_at": "2026-12-08T09:30:04Z",
+  "evidence": [
+    {
+      "source": "mail-gateway-delivery-log",
+      "source_type": "independent_monitor",
+      "observed_at": "2026-12-08T09:30:00Z",
+      "description": "Two selected, one permanently rejected."
+    }
+  ]
+}
+]]></sourcecode>
+        <t>
+          The optional fields are: agent_definition_digest, a SHA-256 digest over the
+          canonical JSON <xref target="RFC8785"/> of the agent definition; trace_context,
+          with a traceparent value <xref target="W3C-TRACE"/>; supersedes, the
+          verification_id of an earlier record; signature, a Base64-encoded Ed25519
+          signature by the verifier over the canonical JSON of the record without that
+          field; and, per evidence item, reference, uri, and digest.  The agent_version
+          field is required if the agent definition declares a version, and run_ended_at
+          if the contract has a window.
+        </t>
+        <t>The verdict is one of:</t>
+        <dl newline="false" spacing="normal">
+          <dt>verified</dt>
+          <dd>Independent evidence shows that the outcome occurred.</dd>
+          <dt>not_achieved</dt>
+          <dd>Independent evidence shows that the outcome did not occur.</dd>
+          <dt>unable_to_confirm</dt>
+          <dd>
+            The check could not settle it.  The record <bcp14>MUST</bcp14> carry a
+            reason: source_unavailable, outside_verification_window,
+            insufficient_evidence, or other, the last with a reason_detail.
+          </dd>
+        </dl>
+      </section>
+
+      <section anchor="outcome-rules" numbered="true" toc="default">
+        <name>Processing Rules</name>
+        <ol spacing="normal" type="1">
+          <li>
+            A record <bcp14>MUST</bcp14> contain exactly one of contract_id and
+            run_contract.  A contract_id <bcp14>MUST</bcp14> name an entry in the agent
+            definition identified by agent_id and agent_version.  The declared_at value
+            of a run_contract <bcp14>MUST</bcp14> be earlier than run_started_at.
+          </li>
+          <li>
+            The verifier <bcp14>MUST NOT</bcp14> be the agent that executed the run.
+          </li>
+          <li>
+            The verdicts verified and not_achieved <bcp14>MUST</bcp14> rest on at least
+            one evidence item that has the source and source_type declared in the
+            contract and was observed after the run started.  Evidence of source_type
+            agent_output <bcp14>MUST NOT</bcp14> count towards this.  That type covers
+            everything the executing agent wrote or relayed, including tool results that
+            reached the verifier through the agent.
+          </li>
+          <li>
+            If the contract has a window, that item <bcp14>MUST</bcp14> have been
+            observed before the window closed and, for not_achieved, after it opened.
+          </li>
+          <li>
+            A missing observation <bcp14>MUST NOT</bcp14> be reported as not_achieved.
+          </li>
+          <li>
+            Consumers <bcp14>MUST NOT</bcp14> treat unable_to_confirm as failure or as
+            success, and <bcp14>MUST NOT</bcp14> automatically repeat an action because
+            of it unless the action is idempotent.
+          </li>
+          <li>
+            Records are immutable.  A later check produces a new record whose supersedes
+            field names the earlier one.  Both <bcp14>MUST</bcp14> concern the same
+            agent, agent version, run, and contract.
+          </li>
+        </ol>
+        <t>
+          A Consumer that does not support outcome verification <bcp14>MUST</bcp14>
+          preserve outcome_contracts[] when it re-serialises a definition, and
+          <bcp14>SHOULD</bcp14> report at import that the contracts will not be checked.
+        </t>
+      </section>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="binary-encoding" numbered="true" toc="default">
+      <name>Binary Encoding</name>
+      <t>
+        ADEF documents are canonically JSON <xref target="RFC8259"/>.  For
+        bandwidth-constrained transports (embedded runtimes, edge deployments,
+        high-throughput agent mesh), implementations <bcp14>MAY</bcp14> encode
+        ADEF documents as CBOR (Concise Binary Object Representation)
+        <xref target="RFC8949"/>.  The logical structure, field names, enum values,
+        and all constraints of the JSON schemas apply without modification to
+        CBOR-encoded documents.  The media type for CBOR-encoded ADEF documents is:
+      </t>
+      <artwork name="" type="" align="left" alt=""><![CDATA[
+application/cbor; profile="https://schemacommons.org/SC-006/cbor"
+]]></artwork>
+      <t>
+        Implementations <bcp14>MUST NOT</bcp14> use integer keys as a compression
+        scheme; field names remain UTF-8 text strings so JSON round-trips are lossless.
+        Any Consumer claiming ADEF conformance at Portable level or above that accepts
+        CBOR-encoded definitions <bcp14>MUST</bcp14> also accept the equivalent JSON
+        encoding and produce identical behaviour.
+      </t>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="extension-registries" numbered="true" toc="default">
+      <name>Extension Registries</name>
+      <t>
+        ADEF has several open extension points where new values arise regularly: LLM
+        providers, runtime capabilities, condition languages, vault providers, memory
+        backends, and tool protocols.  Rather than requiring a schema version change
+        for each new value, ADEF maintains community registries modelled on IANA's
+        expert-review and specification-required registration policies.
+      </t>
+      <t>
+        Each registry is a machine-readable JSON file validated against a registry
+        meta-schema.  The schema enum for each extension point is a convenience
+        subset of the registry; registered values with status "standard" are conformant
+        even if not yet reflected in the schema enum.  Values in neither the enum nor
+        the registry <bcp14>MUST</bcp14> use the documented escape hatch (model.provider
+        "custom" with provider_id, or x- extension keys at the document root) rather
+        than inventing unregistered bare enum values.
+      </t>
+      <t>
+        The six registries, their extension points, and registration policies are:
+      </t>
+      <table align="center">
+        <thead>
+          <tr>
+            <th align="left">Registry</th>
+            <th align="left">Extension point</th>
+            <th align="left">Policy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>providers.json</td><td>model.provider</td><td>Specification Required</td></tr>
+          <tr><td>capabilities.json</td><td>required_capabilities[]</td><td>Expert Review</td></tr>
+          <tr><td>condition-languages.json</td><td>Condition lang</td><td>Specification Required</td></tr>
+          <tr><td>vault-providers.json</td><td>auth.vault_ref.provider</td><td>Specification Required</td></tr>
+          <tr><td>memory-backends.json</td><td>memory[].backend</td><td>Specification Required</td></tr>
+          <tr><td>tool-protocols.json</td><td>tools[].protocol</td><td>Standards Action</td></tr>
+        </tbody>
+      </table>
+      <t>
+        Registration policies follow IANA conventions:
+        First Come First Served (unique identifier and one-line description),
+        Specification Required (stable public specification or documentation URL),
+        Expert Review (Editor sign-off confirming orthogonality and scope), and
+        Standards Action (normative schema change in a new MINOR version).
+      </t>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="relationship-prior-art" numbered="true" toc="default">
+      <name>Relationship to Prior Art</name>
+      <t>
+        draft-schemacommons-aaif-00 stated that no existing standard for a portable,
+        vendor-neutral agent definition had been found.  That was wrong.  Several
+        efforts have the same or a similar purpose, and at least the first four below
+        were public before it.  The comparison reflects the state of these documents in
+        December 2026.
+      </t>
+      <dl newline="false" spacing="normal">
+        <dt>Open Agent Specification</dt>
+        <dd>
+          <xref target="AGENT-SPEC"/> is a framework-agnostic declarative language for
+          agents and flows, with software development kits and adapters for several
+          frameworks.  It is the closest to ADEF, has more tooling, and models
+          executable flows in more detail.  The editors did not find conformance levels,
+          compliance declarations, or a checkpoint document in its language
+          specification.
+        </dd>
+        <dt>Agent Definition Language (ADL)</dt>
+        <dd>
+          <xref target="I-D.nederveld-adl"/> (expired) defines a JSON document with
+          identity, model, tools, permissions, data classification, and lifecycle.  Its
+          permissions and data classification are richer than those of ADEF.  The editors
+          did not find multi-agent topology, memory configuration, or provider fallback
+          routing in it.
+        </dd>
+        <dt>AgentSchema</dt>
+        <dd>
+          <xref target="AGENTSCHEMA"/> describes prompt agents, workflows, and container
+          agents in YAML, for exchange between Microsoft products.
+        </dd>
+        <dt>Agent File</dt>
+        <dd>
+          <xref target="AGENT-FILE"/> serialises a stateful agent, including its memory
+          and message history, in one file.  ADEF separates the definition from the state.
+        </dd>
+        <dt>BRICK</dt>
+        <dd>
+          <xref target="I-D.sharaf-brick-agent-definition"/> defines a JSON contract for
+          identity, goals, capabilities, and tool dependencies, and prescribes no model
+          or deployment platform.
+        </dd>
+        <dt>Outcome Binding</dt>
+        <dd>
+          <xref target="I-D.schrock-ep-outcome-binding"/> binds signed predicted effects
+          and independent observations to an authorization, and separates indeterminate
+          from divergent results.  It is the closest work to
+          <xref target="outcome-verification"/>, which instead anchors the expected
+          outcome in the agent definition and makes signatures optional.
+          <xref target="I-D.abak-agent-control-delivery-evidence"/> covers evidence
+          requirements for control delivery and outcome reconciliation.
+        </dd>
+        <dt>Execution receipts</dt>
+        <dd>
+          <xref target="I-D.zambo-aer1"/>,
+          <xref target="I-D.noa-scitt-ai-agent-receipt"/>,
+          <xref target="I-D.emirdag-scitt-ai-agent-execution"/>, and
+          <xref target="I-D.xkumakichi-xaip-receipts"/> define signed records of agent
+          actions.  They address what was done or authorised; outcome verification
+          addresses whether the intended result followed.  A receipt can serve as an
+          evidence item in an outcome verification record.
+        </dd>
+        <dt>Model Context Protocol (MCP)</dt>
+        <dd>
+          MCP <xref target="MCP"/> standardises how an agent invokes external tools
+          — the wire protocol for tool calls.  It does not specify what an agent is,
+          how it routes to an LLM, how it manages memory, or how it orchestrates
+          subagents.  ADEF explicitly incorporates MCP as one of its four supported
+          tool protocols.  The two specifications are complementary.
+        </dd>
+        <dt>A2A Agent Card</dt>
+        <dd>
+          The A2A Agent Card <xref target="A2A"/> is a minimal discovery document
+          advertising an agent's identity, capability tags, and endpoint URL.  It is
+          deliberately thin.  The identity and skills of an ADEF definition can be
+          projected onto an Agent Card.  A2A addresses
+          agent-to-agent runtime messaging; ADEF addresses portable agent definition.
+        </dd>
+        <dt>Agent Persistent State Profile (APS)</dt>
+        <dd>
+          <xref target="I-D.gaikwad-aps-profile"/> specifies a storage service class with
+          which a storage system can present itself as suitable for durable agent state.
+          It operates at the storage layer.  ADEF's Agent State schema
+          (<xref target="agent-state"/>) operates at the document layer: it describes the
+          record captured from a running agent for pause, resume, or migration.  The two
+          are complementary, and ADEF does not depend on the storage layer beneath a
+          checkpoint.
+        </dd>
+        <dt>OpenTelemetry GenAI Semantic Conventions and OpenInference</dt>
+        <dd>
+          ADEF's telemetry block (<xref target="telemetry"/>) does not define
+          the semantics of span attributes.  Two overlapping conventions
+          already exist: the OpenTelemetry GenAI semantic conventions
+          <xref target="OTEL-GENAI"/> and OpenInference
+          <xref target="OPENINFERENCE"/>.  ADEF
+          defers span-attribute semantics to whichever of these the executing runtime
+          already speaks, rather than standardising a third, competing vocabulary.
+          Agent observability and audit-event vocabularies more broadly are out of
+          scope for this document.
+        </dd>
+      </dl>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="security" numbered="true" toc="default">
+      <name>Security Considerations</name>
+      <t>
+        Consumers <bcp14>MUST</bcp14> treat imported tools[].endpoint values as
+        untrusted input and apply capability gating before activating any tool.
+        An ADEF document from an unknown source could declare a tool endpoint pointing
+        to an attacker-controlled server.
+      </t>
+      <t>
+        Secrets <bcp14>MUST NOT</bcp14> appear inline in ADEF documents.  The
+        auth.env_var and auth.vault_ref fields name where the Consumer resolves the
+        secret; they carry a reference, not the credential itself.  Tools that carry
+        inline credential values in any field violate this specification and
+        <bcp14>MUST</bcp14> be rejected.
+      </t>
+      <t>
+        The constraints[] array <bcp14>MUST</bcp14> be enforced by the Consumer.
+        A Consumer that silently drops a constraint is in violation of this
+        specification and may permit harmful agent behaviour.
+      </t>
+      <t>
+        Consumers <bcp14>MUST</bcp14> be alert to prompt injection in
+        context[type=url] values fetched at runtime.  Content retrieved from
+        declared URLs <bcp14>SHOULD</bcp14> be sanitised or sandboxed before
+        injection into the agent's context window.
+      </t>
+      <t>
+        The compliance.data_residency field <bcp14>MUST</bcp14> be respected.
+        Routing an agent to a provider whose data centres are outside the declared
+        region violates the compliance contract and may have legal consequences.
+      </t>
+      <t>
+        Agent State documents contain conversation history and memory contents, which
+        may include personally identifiable information (PII).  The same pii_handling
+        policy declared in the agent definition <bcp14>MUST</bcp14> be applied to
+        Agent State documents at rest and in transit.  Agent State documents
+        <bcp14>MUST</bcp14> be transmitted over an encrypted channel.
+      </t>
+      <t>
+        The migration_token in Agent State documents and streaming handoffs
+        <bcp14>MUST</bcp14> be a signed, short-lived token with an expiry of at most
+        15 minutes.  The receiving Consumer <bcp14>MUST</bcp14> verify the token
+        signature before accepting the state.  The SHA-256 checksum
+        <bcp14>MUST</bcp14> be verified before restoring state; a mismatch indicates
+        tampering or corruption and the import <bcp14>MUST</bcp14> be rejected.
+      </t>
+      <t>
+        The provenance.signature field carries a Base64-encoded Ed25519 signature
+        over the canonical JSON of the agent definition.  Consumers receiving agents
+        from untrusted or third-party sources <bcp14>SHOULD</bcp14> verify this
+        signature before execution.
+      </t>
+      <t>
+        The stack_trace field in Agent State error blocks <bcp14>SHOULD</bcp14> be
+        stripped before exporting a checkpoint to an external platform to avoid
+        disclosing implementation details.
+      </t>
+      <t>
+        Outcome verification records are only as trustworthy as their evidence.  A
+        signature shows who issued a record and a digest shows that stored evidence has
+        not changed; neither shows that the observation was correct.  An executing agent
+        that can write to the declared source can fabricate its own evidence, so authors
+        <bcp14>SHOULD</bcp14> declare a source that the agent cannot alter, and verifiers
+        <bcp14>SHOULD</bcp14> read it with their own credentials.  The declared_at value
+        is asserted by the producer of the record.  A contract in a versioned agent
+        definition, combined with agent_definition_digest, gives stronger assurance that
+        the outcome was declared in advance.  A verified outcome does not show that the
+        agent caused it.
+      </t>
+      <t>
+        Evidence often contains personal data.  Records <bcp14>SHOULD</bcp14> refer to
+        evidence rather than copy it.  Evidence URIs <bcp14>MUST NOT</bcp14> contain
+        credentials or signed access tokens, and Consumers <bcp14>MUST</bcp14> treat them
+        as untrusted.
+      </t>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="iana" numbered="true" toc="default">
+      <name>IANA Considerations</name>
+
+      <t>This document has no IANA actions.</t>
+      <t>
+        The media type application/x-adef-handoff+ndjson (<xref target="streaming-handoff"/>)
+        and the paths /.well-known/adef-manifest.json and
+        /.well-known/adef-conformance.json are in use by convention and are not
+        registered.  Names that start with "x-" are not eligible for registration in the
+        standards tree <xref target="RFC6838"/>.  If this work progresses, a future
+        revision is expected to choose a registrable media type name and to request
+        registration of the well-known URIs <xref target="RFC8615"/>.  The registries in
+        <xref target="extension-registries"/> are operated by the Schema Commons project.
+      </t>
+    </section>
+
+  </middle>
+
+  <back>
+    <references>
+      <name>References</name>
+
+      <references>
+        <name>Normative References</name>
+
+        <reference anchor="RFC2119"
+                   target="https://www.rfc-editor.org/info/rfc2119">
+          <front>
+            <title>Key words for use in RFCs to Indicate Requirement Levels</title>
+            <author initials="S." surname="Bradner" fullname="S. Bradner">
+              <organization/>
+            </author>
+            <date year="1997" month="March"/>
+          </front>
+          <seriesInfo name="BCP" value="14"/>
+          <seriesInfo name="RFC" value="2119"/>
+          <seriesInfo name="DOI" value="10.17487/RFC2119"/>
+        </reference>
+
+        <reference anchor="RFC8174"
+                   target="https://www.rfc-editor.org/info/rfc8174">
+          <front>
+            <title>Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words</title>
+            <author initials="B." surname="Leiba" fullname="B. Leiba">
+              <organization/>
+            </author>
+            <date year="2017" month="May"/>
+          </front>
+          <seriesInfo name="BCP" value="14"/>
+          <seriesInfo name="RFC" value="8174"/>
+          <seriesInfo name="DOI" value="10.17487/RFC8174"/>
+        </reference>
+
+        <reference anchor="RFC8259"
+                   target="https://www.rfc-editor.org/info/rfc8259">
+          <front>
+            <title>The JavaScript Object Notation (JSON) Data Interchange Format</title>
+            <author initials="T." surname="Bray" fullname="T. Bray" role="editor">
+              <organization/>
+            </author>
+            <date year="2017" month="December"/>
+          </front>
+          <seriesInfo name="STD" value="90"/>
+          <seriesInfo name="RFC" value="8259"/>
+          <seriesInfo name="DOI" value="10.17487/RFC8259"/>
+        </reference>
+
+        <reference anchor="RFC8785"
+                   target="https://www.rfc-editor.org/info/rfc8785">
+          <front>
+            <title>JSON Canonicalization Scheme (JCS)</title>
+            <author initials="A." surname="Rundgren" fullname="A. Rundgren"/>
+            <author initials="B." surname="Jordan" fullname="B. Jordan"/>
+            <author initials="S." surname="Erdtman" fullname="S. Erdtman"/>
+            <date year="2020" month="June"/>
+          </front>
+          <seriesInfo name="RFC" value="8785"/>
+          <seriesInfo name="DOI" value="10.17487/RFC8785"/>
+        </reference>
+
+        <reference anchor="RFC8949"
+                   target="https://www.rfc-editor.org/info/rfc8949">
+          <front>
+            <title>Concise Binary Object Representation (CBOR)</title>
+            <author initials="C." surname="Bormann" fullname="C. Bormann">
+              <organization/>
+            </author>
+            <author initials="P." surname="Hoffman" fullname="P. Hoffman">
+              <organization/>
+            </author>
+            <date year="2020" month="December"/>
+          </front>
+          <seriesInfo name="STD" value="94"/>
+          <seriesInfo name="RFC" value="8949"/>
+          <seriesInfo name="DOI" value="10.17487/RFC8949"/>
+        </reference>
+
+        <reference anchor="RFC9535"
+                   target="https://www.rfc-editor.org/info/rfc9535">
+          <front>
+            <title>JSONPath: Query Expressions for JSON</title>
+            <author initials="S." surname="Gössner" fullname="S. Gössner">
+              <organization/>
+            </author>
+            <author initials="G." surname="Normington" fullname="G. Normington">
+              <organization/>
+            </author>
+            <author initials="C." surname="Bormann" fullname="C. Bormann">
+              <organization/>
+            </author>
+            <date year="2024" month="February"/>
+          </front>
+          <seriesInfo name="RFC" value="9535"/>
+          <seriesInfo name="DOI" value="10.17487/RFC9535"/>
+        </reference>
+
+        <reference anchor="JSON-SCHEMA"
+                   target="https://json-schema.org/draft/2020-12">
+          <front>
+            <title>JSON Schema: A Media Type for Describing JSON Documents</title>
+            <author initials="A." surname="Wright" fullname="A. Wright">
+              <organization/>
+            </author>
+            <author initials="H." surname="Andrews" fullname="H. Andrews">
+              <organization/>
+            </author>
+            <date year="2022"/>
+          </front>
+        </reference>
+
+      </references>
+
+      <references>
+        <name>Informative References</name>
+
+        <reference anchor="RFC5545"
+                   target="https://www.rfc-editor.org/info/rfc5545">
+          <front>
+            <title>Internet Calendaring and Scheduling Core Object Specification (iCalendar)</title>
+            <author initials="B." surname="Desruisseaux" fullname="B. Desruisseaux" role="editor">
+              <organization/>
+            </author>
+            <date year="2009" month="September"/>
+          </front>
+          <seriesInfo name="RFC" value="5545"/>
+          <seriesInfo name="DOI" value="10.17487/RFC5545"/>
+        </reference>
+
+        <reference anchor="A2A"
+                   target="https://github.com/a2aproject/A2A">
+          <front>
+            <title>Agent2Agent Protocol</title>
+            <author>
+              <organization>Linux Foundation (Agent2Agent Project)</organization>
+            </author>
+            <date year="2026"/>
+          </front>
+        </reference>
+
+        <reference anchor="MCP"
+                   target="https://modelcontextprotocol.io/specification/2026-07-28">
+          <front>
+            <title>Model Context Protocol, Revision 2026-07-28</title>
+            <author>
+              <organization>Model Context Protocol</organization>
+            </author>
+            <date year="2026" month="July" day="28"/>
+          </front>
+        </reference>
+
+        <reference anchor="OTEL"
+                   target="https://opentelemetry.io/docs/specs/">
+          <front>
+            <title>OpenTelemetry Specification</title>
+            <author>
+              <organization>OpenTelemetry</organization>
+            </author>
+            <date year="2024"/>
+          </front>
+        </reference>
+
+        <reference anchor="W3C-TRACE"
+                   target="https://www.w3.org/TR/trace-context/">
+          <front>
+            <title>Trace Context</title>
+            <author>
+              <organization>W3C</organization>
+            </author>
+            <date year="2021"/>
+          </front>
+        </reference>
+
+        <reference anchor="RFC6838"
+                   target="https://www.rfc-editor.org/info/rfc6838">
+          <front>
+            <title>Media Type Specifications and Registration Procedures</title>
+            <author initials="N." surname="Freed" fullname="N. Freed"/>
+            <author initials="J." surname="Klensin" fullname="J. Klensin"/>
+            <author initials="T." surname="Hansen" fullname="T. Hansen"/>
+            <date year="2013" month="January"/>
+          </front>
+          <seriesInfo name="BCP" value="13"/>
+          <seriesInfo name="RFC" value="6838"/>
+          <seriesInfo name="DOI" value="10.17487/RFC6838"/>
+        </reference>
+
+        <reference anchor="RFC8615"
+                   target="https://www.rfc-editor.org/info/rfc8615">
+          <front>
+            <title>Well-Known Uniform Resource Identifiers (URIs)</title>
+            <author initials="M." surname="Nottingham" fullname="M. Nottingham"/>
+            <date year="2019" month="May"/>
+          </front>
+          <seriesInfo name="RFC" value="8615"/>
+          <seriesInfo name="DOI" value="10.17487/RFC8615"/>
+        </reference>
+
+        <reference anchor="AGENT-SPEC"
+                   target="https://github.com/oracle/agent-spec">
+          <front>
+            <title>Open Agent Specification</title>
+            <author>
+              <organization>Oracle</organization>
+            </author>
+            <date year="2025" month="October"/>
+          </front>
+          <refcontent>arXiv:2510.04173</refcontent>
+        </reference>
+
+        <reference anchor="AGENTSCHEMA"
+                   target="https://microsoft.github.io/AgentSchema/">
+          <front>
+            <title>AgentSchema</title>
+            <author>
+              <organization>Microsoft</organization>
+            </author>
+            <date year="2025"/>
+          </front>
+        </reference>
+
+        <reference anchor="AGENT-FILE"
+                   target="https://github.com/letta-ai/agent-file">
+          <front>
+            <title>Agent File (.af)</title>
+            <author>
+              <organization>Letta</organization>
+            </author>
+            <date year="2025"/>
+          </front>
+        </reference>
+
+        <reference anchor="I-D.nederveld-adl"
+                   target="https://datatracker.ietf.org/doc/html/draft-nederveld-adl-02">
+          <front>
+            <title>Agent Definition Language (ADL)</title>
+            <author initials="T." surname="Nederveld" fullname="T. Nederveld"/>
+            <date year="2026" month="March" day="18"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-nederveld-adl-02"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.sharaf-brick-agent-definition"
+                   target="https://datatracker.ietf.org/doc/html/draft-sharaf-brick-agent-definition-00">
+          <front>
+            <title>BRICK: Portable Definition and Composition of AI Agents</title>
+            <author initials="S." surname="Sharaf" fullname="S. Sharaf"/>
+            <date year="2026" month="October" day="25"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-sharaf-brick-agent-definition-00"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.schrock-ep-outcome-binding"
+                   target="https://datatracker.ietf.org/doc/html/draft-schrock-ep-outcome-binding-00">
+          <front>
+            <title>Outcome Binding for Authorized Actions and Independently Observed Effects</title>
+            <author initials="I." surname="Schrock" fullname="I. Schrock"/>
+            <date year="2026" month="July" day="28"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-schrock-ep-outcome-binding-00"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.abak-agent-control-delivery-evidence"
+                   target="https://datatracker.ietf.org/doc/html/draft-abak-agent-control-delivery-evidence-02">
+          <front>
+            <title>Evidence Requirements for Agent Control Delivery and Outcome Reconciliation</title>
+            <author initials="A. T." surname="Abak" fullname="A. T. Abak"/>
+            <date year="2026" month="October" day="11"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-abak-agent-control-delivery-evidence-02"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.zambo-aer1"
+                   target="https://datatracker.ietf.org/doc/html/draft-zambo-aer1-26">
+          <front>
+            <title>AER-1: A Portable Execution Receipt for AI Agent Tool Calls</title>
+            <author initials="B." surname="Zambo" fullname="B. Zambo"/>
+            <date year="2026" month="October" day="22"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-zambo-aer1-26"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.noa-scitt-ai-agent-receipt"
+                   target="https://datatracker.ietf.org/doc/html/draft-noa-scitt-ai-agent-receipt-01">
+          <front>
+            <title>A SCITT Profile for AI-Agent Action Receipts</title>
+            <author initials="T." surname="Toraman" fullname="T. Toraman"/>
+            <date year="2026" month="August" day="15"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-noa-scitt-ai-agent-receipt-01"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.emirdag-scitt-ai-agent-execution"
+                   target="https://datatracker.ietf.org/doc/html/draft-emirdag-scitt-ai-agent-execution-01">
+          <front>
+            <title>AI Agent Execution Profile of SCITT</title>
+            <author initials="P." surname="Emirdag" fullname="P. Emirdag"/>
+            <author initials="D." surname="Feichtinger" fullname="D. Feichtinger"/>
+            <date year="2026" month="October" day="12"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-emirdag-scitt-ai-agent-execution-01"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.xkumakichi-xaip-receipts"
+                   target="https://datatracker.ietf.org/doc/html/draft-xkumakichi-xaip-receipts-03">
+          <front>
+            <title>Signed Execution Receipts for AI Agent Tool Calls (XAIP Receipts)</title>
+            <author>
+              <organization>xkumakichi</organization>
+            </author>
+            <date year="2026" month="July" day="2"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-xkumakichi-xaip-receipts-03"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="I-D.gaikwad-aps-profile"
+                   target="https://datatracker.ietf.org/doc/html/draft-gaikwad-aps-profile-01">
+          <front>
+            <title>Agent Persistent State Profile</title>
+            <author initials="M." surname="Gaikwad" fullname="M. Gaikwad"/>
+            <date year="2026" month="August" day="9"/>
+          </front>
+          <seriesInfo name="Internet-Draft" value="draft-gaikwad-aps-profile-01"/>
+          <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="OTEL-GENAI"
+                   target="https://github.com/open-telemetry/semantic-conventions-genai">
+          <front>
+            <title>GenAI Semantic Conventions</title>
+            <author>
+              <organization>OpenTelemetry</organization>
+            </author>
+            <date year="2026"/>
+          </front>
+        </reference>
+
+        <reference anchor="OPENINFERENCE"
+                   target="https://github.com/Arize-ai/openinference">
+          <front>
+            <title>OpenInference Semantic Conventions</title>
+            <author>
+              <organization>Arize AI</organization>
+            </author>
+            <date year="2026"/>
+          </front>
+        </reference>
+
+      </references>
+    </references>
+
+    <section anchor="aliases" numbered="true" toc="default">
+      <name>Deprecated Names</name>
+      <t>
+        The following names were used up to version 3.4.  They are deprecated and will be
+        removed in version 4.0.  Consumers <bcp14>MUST</bcp14> accept them throughout
+        version 3.  If both the old and the new name are present, the new name takes
+        precedence.  Version 3.4 schemas reject the new names, so a Producer that targets
+        version 3.4 Consumers should use the old names only.
+      </t>
+      <table align="center">
+        <thead>
+          <tr><th align="left">Name</th><th align="left">Deprecated name</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>adef_versions</td><td>aaif_versions</td></tr>
+          <tr><td>adef_conformance_level</td><td>aaif_conformance_level</td></tr>
+          <tr><td>adef_versions_supported</td><td>aaif_versions_supported</td></tr>
+          <tr><td>/.well-known/adef-manifest.json</td><td>/.well-known/aaif-manifest.json</td></tr>
+          <tr><td>/.well-known/adef-conformance.json</td><td>/.well-known/aaif-conformance.json</td></tr>
+          <tr><td>application/x-adef-handoff+ndjson</td><td>application/x-aaif-handoff+ndjson</td></tr>
+          <tr><td>adef.agent.* (spans)</td><td>aaif.agent.*</td></tr>
+          <tr><td>adef_agent_* (metrics)</td><td>aaif_agent_*</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section anchor="acknowledgments" numbered="false" toc="default">
+      <name>Acknowledgments</name>
+      <t>
+        Outcome verification was prompted by a public proposal, issue #1 in the project's
+        repository.
+      </t>
+    </section>
+
+  </back>
+</rfc>
