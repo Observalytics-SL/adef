@@ -1,0 +1,16 @@
+{
+  "x-sc-schema": "agent.schema.json",
+  "sc_standard": "SC-006",
+  "sc_version": "2.1.0",
+  "agent": {
+    "name": "Minimal Agent",
+    "goal": "Answer questions helpfully."
+  },
+  "_comment": "Definition with signatures[] next to the deprecated signature string.",
+  "provenance": {
+    "signature": "c2lnbmF0dXJl",
+    "signatures": [
+      "eyJhbGciOiJFZERTQSIsImtpZCI6Imh0dHBzOi8vcml2ZXJhLWNvbnN1bHRpbmcuZXhhbXBsZS9rZXlzLzIwMjYtMTIifQ..inTpqhlluULYKdW6v_zyZTAtTb3hPEzXbyi239FaEs1GPzjpNNfUP1occVnOCpZopJDNukmez9LTJPuv_1fICA"
+    ]
+  }
+}

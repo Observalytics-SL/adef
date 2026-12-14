@@ -117,6 +117,45 @@
           "uniqueItems": true
         },
 
+        "skill_refs": {
+          "type": "array",
+          "description": "Agent Skills this agent uses (SPECIFICATION §AE): packaged instructions in the SKILL.md format of agentskills.io. Unlike skills[], which are routing tags, each entry points at a skill a runtime can load.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "uri"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The skill's name, as in the name field of its SKILL.md. Unique within the agent."
+              },
+              "uri": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Where the skill is: an https URL or a path relative to this document, naming the skill's directory or its SKILL.md; or a skill:// URI served by the MCP server named in mcp_server."
+              },
+              "mcp_server": {
+                "type": "string",
+                "description": "For a skill:// uri: the MCP server that serves it, as a Streamable HTTP URL or an 'mcp://<server-name>' reference (SPECIFICATION §G)."
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "description": "SHA-256 of the bytes of the skill's SKILL.md file. Covers that file only, not scripts or other files the skill ships."
+              },
+              "required": {
+                "type": "boolean",
+                "default": true,
+                "description": "If true, a runtime that cannot load the skill MUST NOT run the agent as if it had."
+              }
+            }
+          }
+        },
         "required_capabilities": {
           "type": "array",
           "description": "Runtime capabilities this agent requires. An importing platform MUST reject the agent (or warn loudly) if it cannot fulfil all declared capabilities. Use dot-namespaced strings from the standard capability vocabulary.",
@@ -911,8 +950,10 @@
         },
         "signature": {
           "type": "string",
-          "description": "Optional base64-encoded cryptographic signature (Ed25519) over the RFC 8785 canonical JSON of this document without this field. Enables trust verification on import."
-        }
+          "deprecated": true,
+          "description": "Deprecated since 3.5 in favour of signatures[], which names the key and the algorithm. Base64-encoded Ed25519 signature over the RFC 8785 canonical JSON of this document without its signature fields."
+        },
+        "signatures": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"}, "description": "Signatures over the RFC 8785 canonical JSON of this document without its signature fields (SPECIFICATION §AC). Each entry is a JSON Web Signature in compact form with a detached payload; its protected header names the algorithm (alg) and the key (kid). Enables trust verification on import."}
       }
     }
   }

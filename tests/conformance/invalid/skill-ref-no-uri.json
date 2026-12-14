@@ -1,0 +1,15 @@
+{
+  "x-sc-schema": "agent.schema.json",
+  "sc_standard": "SC-006",
+  "sc_version": "2.1.0",
+  "agent": {
+    "name": "Minimal Agent",
+    "goal": "Answer questions helpfully.",
+    "skill_refs": [
+      {
+        "id": "invoice-reminders"
+      }
+    ]
+  },
+  "_comment": "A skill reference must say where the skill is."
+}

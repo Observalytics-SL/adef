@@ -53,7 +53,8 @@
         and imported into any
         conforming runtime.  This document describes the ADEF data model, field semantics,
         conformance levels, capability negotiation protocol, the companion Agent State
-        checkpoint schema, and the outcome verification record.
+        checkpoint schema, the outcome verification record, the outcome summary, and
+        a signature format for all of these documents.
       </t>
       <t>
         This document replaces draft-schemacommons-aaif.  The format was previously
@@ -170,7 +171,7 @@
         <dd>
           A JSON (or CBOR, see <xref target="binary-encoding"/>) instance conforming
           to one of the five ADEF schemas: agent definition, Agent State, platform
-          manifest, conformance report, or outcome verification record.
+          manifest, conformance report, outcome verification record, or outcome summary.
         </dd>
         <dt>Agent definition</dt>
         <dd>
@@ -248,7 +249,7 @@
           definitions by UUID or URI.
         </li>
         <li>
-          <strong>Verifiable.</strong>  The provenance.signature field allows Consumers
+          <strong>Verifiable.</strong>  The provenance.signatures[] field allows Consumers
           to cryptographically verify an agent's origin before execution.
         </li>
         <li>
@@ -291,7 +292,9 @@ AgentDefinition (root)
   status          draft | active | deprecated
   tags[]          string[]
   agent
-    name / version / description / goal / instructions / skills[]
+    name / version / description / goal / instructions
+    skills[]                  (routing tags)
+    skill_refs[]              (Agent Skills)
     required_capabilities[]   (capability negotiation)
     model
       provider / preferred / provider_id / base_url
@@ -316,7 +319,7 @@ AgentDefinition (root)
     compliance              (safety_level, data_residency, PII, audit)
   provenance
     authored_by / source_platform / created_at / updated_at
-    license / sc_refs[] / signature
+    license / sc_refs[] / signatures[]
 ]]></artwork>
 
       <section anchor="root-fields" numbered="true" toc="default">
@@ -557,6 +560,15 @@ AgentDefinition (root)
           Context <xref target="W3C-TRACE"/> propagation uses the header named in
           telemetry.trace_context_header (default "traceparent").
         </t>
+        <t>
+          A Consumer that already emits the OpenTelemetry GenAI semantic conventions
+          <xref target="OTEL-GENAI"/> does not need a second set of spans:
+          adef.agent.run corresponds to a span whose gen_ai.operation.name is
+          invoke_agent, adef.agent.llm_call to chat, and adef.agent.tool_call to
+          execute_tool; agent.id and agent.name correspond to gen_ai.agent.id and
+          gen_ai.agent.name.  This correspondence is informative, and the agent
+          conventions were still in development when this document was written.
+        </t>
       </section>
 
       <section anchor="evaluation" numbered="true" toc="default">
@@ -702,7 +714,7 @@ AgentDefinition (root)
           </tr>
           <tr>
             <td>Enterprise</td>
-            <td>Observable + compliance.safety_level declared + compliance.audit_log true + provenance.signature present.</td>
+            <td>Observable + compliance.safety_level declared + compliance.audit_log true + a signature present (provenance.signatures[], or the deprecated provenance.signature).</td>
           </tr>
           <tr>
             <td>Stateful</td>
@@ -935,11 +947,11 @@ Content-Type: application/x-adef-handoff+ndjson
         <t>
           The optional fields are: agent_definition_digest, a SHA-256 digest over the
           canonical JSON <xref target="RFC8785"/> of the agent definition without its
-          provenance.signature; trace_context,
+          signature fields (<xref target="signatures"/>); trace_context,
           with a traceparent value <xref target="W3C-TRACE"/>; supersedes, the
-          verification_id of an earlier record; signature, a Base64-encoded Ed25519
-          signature by the verifier over the canonical JSON of the record without that
-          field; and, per evidence item, reference, uri, and digest.  The agent_version
+          verification_id of an earlier record; signatures[], with signatures by the
+          verifier (<xref target="signatures"/>); and, per evidence item, reference,
+          uri, and digest.  The agent_version
           field is required if the agent definition declares a version, and run_ended_at
           if the contract has a window.
         </t>
@@ -1002,6 +1014,113 @@ Content-Type: application/x-adef-handoff+ndjson
           <bcp14>SHOULD</bcp14> report at import that the contracts will not be checked.
         </t>
       </section>
+      <section anchor="outcome-summaries" numbered="true" toc="default">
+        <name>Outcome Summaries</name>
+        <t>
+          An outcome summary counts the outcome verification records of one agent for
+          one outcome contract over a period.  It validates against
+          outcome-summary.schema.json.  Its required fields are: sc_standard and
+          sc_version; summary_id, a UUID; agent_id; contract_id; period, with start
+          (inclusive) and end (exclusive), applied to run_started_at; runs_total, the
+          number of runs in the period to which the contract applied, with or without a
+          record; verdicts, with the three counts verified, not_achieved, and
+          unable_to_confirm; records_digest; issuer, with a type (operator, verifier, or
+          third_party) and an id; and issued_at.  The optional fields are agent_version,
+          which restricts the count to one version of the definition; expected_outcome,
+          a copy of the contract's text; records_uri; and signatures[]
+          (<xref target="signatures"/>).
+        </t>
+        <ol spacing="normal">
+          <li>
+            A record is counted if it has the summary's agent_id and contract_id, the
+            summary's agent_version if there is one, and a run_started_at in the period,
+            and if it complies with the rules of <xref target="outcome-rules"/>.
+          </li>
+          <li>
+            Only the current record of a run is counted: a record that another record
+            supersedes is not.  A run has at most one current record per contract.
+          </li>
+          <li>
+            The three counts add up to no more than runs_total.  The difference is the
+            number of runs that nobody checked.
+          </li>
+          <li>
+            period.start is before period.end, and issued_at is not before period.end.
+          </li>
+          <li>
+            records_digest is the SHA-256 over the canonical JSON
+            <xref target="RFC8785"/> of an array that holds the digest of every counted
+            record, sorted ascending.  A record's digest is the SHA-256 over its
+            canonical JSON without its signature fields.
+          </li>
+        </ol>
+        <t>
+          Anyone who holds the records can recompute the counts and the digest.  The
+          value of runs_total is the issuer's own statement and cannot be confirmed from
+          the records; see <xref target="security"/>.
+        </t>
+      </section>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="signatures" numbered="true" toc="default">
+      <name>Signatures</name>
+      <t>
+        ADEF documents can be signed.  A signature is a JSON Web Signature
+        <xref target="RFC7515"/> in compact serialization with a detached payload:
+        the protected header, two periods, and the signature, with nothing between the
+        periods.  The payload is the canonical JSON <xref target="RFC8785"/> of the
+        document without its signature fields, which are the members signature and
+        signatures at the root and in provenance; if that leaves provenance empty,
+        provenance is left out as well.  The payload is not transmitted.
+      </t>
+      <t>
+        The protected header <bcp14>MUST</bcp14> contain alg and kid, and
+        <bcp14>MUST NOT</bcp14> contain crit or b64.  Implementations that sign or
+        verify <bcp14>MUST</bcp14> support the alg value EdDSA with Ed25519
+        <xref target="RFC8037"/>.
+      </t>
+      <t>
+        Signatures are stored as an array of such strings: in signatures[] at the root
+        of an outcome verification record and an outcome summary, and in
+        provenance.signatures[] of an agent definition.  No signature covers another,
+        so several parties can sign the same document in any order.  The digests
+        agent_definition_digest and records_digest are taken over the same payload, so
+        that signing a document does not change its digest.  The single
+        provenance.signature string of earlier versions names neither a key nor an
+        algorithm and is deprecated.
+      </t>
+      <t>
+        To verify, a Consumer computes the payload from the document as received,
+        looks up the key named by kid among the keys it already trusts, for example a
+        JWK Set <xref target="RFC7517"/> obtained from the publisher out of band or
+        through a registry, and verifies the JWS.  A Consumer <bcp14>MUST NOT</bcp14>
+        take a verification key from the document it is verifying.  A document is
+        accepted if at least one signature verifies under a trusted key and none
+        fails; a signature whose key is unknown is neither.
+      </t>
+    </section>
+
+    <!-- ============================================================ -->
+    <section anchor="agent-skills" numbered="true" toc="default">
+      <name>Agent Skills</name>
+      <t>
+        The optional agent.skill_refs[] array names the Agent Skills
+        <xref target="AGENT-SKILLS"/> that an agent uses.  Each entry has an id, the
+        skill's name, and a uri: an https URL or a path relative to the definition, or
+        a skill:// URI served by an MCP server <xref target="MCP-SKILLS"/>, which is
+        then named in mcp_server.  The optional digest is the SHA-256 of the bytes of
+        the skill's SKILL.md file, and required defaults to true.  The existing
+        agent.skills[] array is unrelated: it holds free-text tags for routing.
+      </t>
+      <t>
+        If required is true and a Consumer cannot load the skill, it
+        <bcp14>MUST NOT</bcp14> run the agent as if it had.  If digest is present and
+        does not match, the Consumer <bcp14>MUST</bcp14> treat the skill as
+        unavailable.  The digest covers SKILL.md only; a Consumer
+        <bcp14>MUST</bcp14> apply its own policy before executing code that came with
+        a skill.
+      </t>
     </section>
 
     <!-- ============================================================ -->
@@ -1231,10 +1350,25 @@ application/cbor; profile="https://schemacommons.org/SC-006/cbor"
         tampering or corruption and the import <bcp14>MUST</bcp14> be rejected.
       </t>
       <t>
-        The provenance.signature field carries a Base64-encoded Ed25519 signature
-        over the canonical JSON of the agent definition.  Consumers receiving agents
-        from untrusted or third-party sources <bcp14>SHOULD</bcp14> verify this
-        signature before execution.
+        Consumers receiving agents from untrusted or third-party sources
+        <bcp14>SHOULD</bcp14> verify the signatures on the definition
+        (<xref target="signatures"/>) before execution.  A valid signature shows that
+        the holder of a key signed the document.  Whether that key belongs to the
+        party it claims to be depends on where the Consumer obtained it, never on the
+        document.
+      </t>
+      <t>
+        An outcome summary (<xref target="outcome-summaries"/>) is a claim by its
+        issuer.  An issuer who omits both a failed run and its record produces a
+        summary that agrees with the remaining records, because runs_total cannot be
+        confirmed from them.  A run count from the platform that executed the runs, or
+        a summary issued by a party other than the operator, gives more assurance, and
+        a Consumer that cannot obtain the records <bcp14>SHOULD</bcp14> weigh a
+        summary by who signed it.
+      </t>
+      <t>
+        A skill referenced in agent.skill_refs[] and fetched from a URL is untrusted
+        input, and can contain executable code that its digest does not cover.
       </t>
       <t>
         The stack_trace field in Agent State error blocks <bcp14>SHOULD</bcp14> be
@@ -1327,6 +1461,41 @@ application/cbor; profile="https://schemacommons.org/SC-006/cbor"
           <seriesInfo name="STD" value="90"/>
           <seriesInfo name="RFC" value="8259"/>
           <seriesInfo name="DOI" value="10.17487/RFC8259"/>
+        </reference>
+
+        <reference anchor="RFC7515"
+                   target="https://www.rfc-editor.org/info/rfc7515">
+          <front>
+            <title>JSON Web Signature (JWS)</title>
+            <author initials="M." surname="Jones" fullname="M. Jones"/>
+            <author initials="J." surname="Bradley" fullname="J. Bradley"/>
+            <author initials="N." surname="Sakimura" fullname="N. Sakimura"/>
+            <date year="2015" month="May"/>
+          </front>
+          <seriesInfo name="RFC" value="7515"/>
+          <seriesInfo name="DOI" value="10.17487/RFC7515"/>
+        </reference>
+
+        <reference anchor="RFC7517"
+                   target="https://www.rfc-editor.org/info/rfc7517">
+          <front>
+            <title>JSON Web Key (JWK)</title>
+            <author initials="M." surname="Jones" fullname="M. Jones"/>
+            <date year="2015" month="May"/>
+          </front>
+          <seriesInfo name="RFC" value="7517"/>
+          <seriesInfo name="DOI" value="10.17487/RFC7517"/>
+        </reference>
+
+        <reference anchor="RFC8037"
+                   target="https://www.rfc-editor.org/info/rfc8037">
+          <front>
+            <title>CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JSON Object Signing and Encryption (JOSE)</title>
+            <author initials="I." surname="Liusvaara" fullname="I. Liusvaara"/>
+            <date year="2017" month="January"/>
+          </front>
+          <seriesInfo name="RFC" value="8037"/>
+          <seriesInfo name="DOI" value="10.17487/RFC8037"/>
         </reference>
 
         <reference anchor="RFC8785"
@@ -1613,6 +1782,22 @@ application/cbor; profile="https://schemacommons.org/SC-006/cbor"
           </front>
           <seriesInfo name="Internet-Draft" value="draft-gaikwad-aps-profile-01"/>
           <refcontent>Work in Progress</refcontent>
+        </reference>
+
+        <reference anchor="AGENT-SKILLS" target="https://agentskills.io/specification">
+          <front>
+            <title>Agent Skills Specification</title>
+            <author><organization>Agent Skills</organization></author>
+            <date year="2026"/>
+          </front>
+        </reference>
+
+        <reference anchor="MCP-SKILLS" target="https://modelcontextprotocol.io/extensions/skills/overview">
+          <front>
+            <title>Skills extension (SEP-2640)</title>
+            <author><organization>Model Context Protocol</organization></author>
+            <date year="2026"/>
+          </front>
         </reference>
 
         <reference anchor="OTEL-GENAI"

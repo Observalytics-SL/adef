@@ -12,7 +12,7 @@ compares times, identities or documents is checked here (SPECIFICATION §AA.5).
 
 Every check returns a list of error strings; an empty list means no problem was
 found. Passing means the record is internally consistent. It does not prove that
-the evidence is genuine. The optional record signature is not verified here.
+the evidence is genuine. Signatures are verified by `adef.signing`.
 """
 from __future__ import annotations
 
@@ -87,17 +87,33 @@ def canonical_json(value: Any) -> str:
     raise TypeError(f"not a JSON value: {type(value).__name__}")
 
 
-def definition_digest(definition: dict[str, Any]) -> str:
+def unsigned(document: dict[str, Any]) -> dict[str, Any]:
     """
-    SHA-256 over the canonical JSON of the definition document without
-    `provenance.signature`, so that signing a definition, or signing it again
-    with another key, does not change its digest.
+    The document as it is signed and digested: without `signature` and
+    `signatures` at the root and in `provenance`, and without `provenance`
+    if nothing else is left in it (SPECIFICATION §AC).
     """
-    provenance = definition.get("provenance")
-    if isinstance(provenance, dict) and "signature" in provenance:
-        unsigned = {k: v for k, v in provenance.items() if k != "signature"}
-        definition = {**definition, "provenance": unsigned}
-    return "sha256:" + hashlib.sha256(canonical_json(definition).encode("utf-8")).hexdigest()
+    fields = ("signature", "signatures")
+    plain = {k: v for k, v in document.items() if k not in fields}
+    provenance = plain.get("provenance")
+    if isinstance(provenance, dict) and any(k in provenance for k in fields):
+        rest = {k: v for k, v in provenance.items() if k not in fields}
+        if rest:
+            plain["provenance"] = rest
+        else:
+            del plain["provenance"]
+    return plain
+
+
+def document_digest(document: dict[str, Any]) -> str:
+    """
+    SHA-256 over the canonical JSON of the document without its signature
+    fields, so that signing it, or signing it again, does not change the digest.
+    """
+    return "sha256:" + hashlib.sha256(canonical_json(unsigned(document)).encode("utf-8")).hexdigest()
+
+
+definition_digest = document_digest  # the value for agent_definition_digest
 
 
 # ── checks ─────────────────────────────────────────────────────────────────

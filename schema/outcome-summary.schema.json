@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemacommons.org/SC-006/outcome-summary.schema.json",
+  "title": "ADEF Outcome Summary",
+  "description": "Agent Definition and Exchange Format (SC-006) — companion schema that counts the outcome verification records of one agent for one outcome contract over a period: how many runs there were, and how many were verified, not achieved, or could not be confirmed. It carries a digest of the records it counts, so that anyone who holds the records can recompute it. A summary is a claim by its issuer; see SPECIFICATION §AD for what it does and does not show.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {
+      "description": "Reserved extension namespace (SPECIFICATION §W). Consumers MUST ignore extension keys they do not understand, and an extension key MUST NOT change the meaning of the counts."
+    }
+  },
+  "required": [
+    "sc_standard",
+    "sc_version",
+    "summary_id",
+    "agent_id",
+    "contract_id",
+    "period",
+    "runs_total",
+    "verdicts",
+    "records_digest",
+    "issuer",
+    "issued_at"
+  ],
+  "properties": {
+    "_comment": {
+      "type": "string",
+      "description": "Non-normative human annotation (SPECIFICATION §W). Ignored by consumers."
+    },
+    "sc_standard": {
+      "const": "SC-006",
+      "description": "Standard identifier — must be 'SC-006'."
+    },
+    "sc_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "ADEF schema version of this summary. This document type was introduced in 3.5.0."
+    },
+    "summary_id": {
+      "$ref": "#/$defs/uuid",
+      "description": "Unique identifier of this summary. Summaries are immutable: a corrected or later one gets a new summary_id."
+    },
+    "agent_id": {
+      "$ref": "#/$defs/uuid",
+      "description": "The agent_id of the agent definition whose runs are counted."
+    },
+    "agent_version": {
+      "type": "string",
+      "description": "If present, only runs of this agent.version are counted. If absent, runs of every version in the period are counted."
+    },
+    "contract_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The id of the entry in agent.outcome_contracts[] that the counted records check. One summary covers one contract."
+    },
+    "expected_outcome": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Copy of the contract's expected_outcome, for readers who do not have the definition. Informative; the definition is authoritative."
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "description": "The runs that are counted: those whose run_started_at is at or after start and before end.",
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "end": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "runs_total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of runs in the period to which the contract applied, whether or not a record exists for them. The issuer's statement; the records cannot confirm it. runs_total minus the three counts is the number of runs nobody checked."
+    },
+    "verdicts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verified",
+        "not_achieved",
+        "unable_to_confirm"
+      ],
+      "description": "Number of counted records per verdict. Only the current record of a run is counted: a record that another record supersedes is not.",
+      "properties": {
+        "verified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_achieved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unable_to_confirm": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "records_digest": {
+      "$ref": "#/$defs/digest",
+      "description": "SHA-256 over the RFC 8785 canonical JSON of an array holding the digest of every counted record, sorted ascending. A record's digest is taken over its canonical JSON without its signatures."
+    },
+    "records_uri": {
+      "type": "string",
+      "format": "uri",
+      "description": "Where the counted records can be obtained, possibly only by authorised parties."
+    },
+    "issuer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "description": "Who compiled the summary.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "operator",
+            "verifier",
+            "third_party"
+          ],
+          "description": "'operator': the party that runs the agent; 'verifier': the party that produced the records; 'third_party': a party that is neither, such as an auditor."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of the issuer (organisation name, URI, or DID)."
+        }
+      }
+    },
+    "issued_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "When the summary was compiled. Not earlier than period.end."
+    },
+    "signatures": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+      },
+      "description": "Signatures over the RFC 8785 canonical JSON of this document without its signature fields (SPECIFICATION §AC). Each entry is a JSON Web Signature in compact form with a detached payload; its protected header names the algorithm (alg) and the key (kid). A signature shows who issued the summary, not that its counts are true."
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

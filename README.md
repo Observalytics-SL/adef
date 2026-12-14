@@ -49,6 +49,10 @@ Two known design trade-offs are documented rather than hidden: routing/handoff c
 ## What's new in 3.5
 
 - **Outcome verification.** An agent can finish without errors while the result it was meant to bring about never happens. Agent definitions can now declare that result in advance, with the source and method to check it (`agent.outcome_contracts[]`), and a separate record states what an independent check found: `verified`, `not_achieved` or `unable_to_confirm`. The agent's own output never counts as proof. See [SPECIFICATION §AA](SPECIFICATION.md).
+- **Track record.** An outcome summary counts those records over a period: how many runs, how many verified, not achieved or unconfirmed, and how many nobody checked. Anyone with the records can recompute it ([§AD](SPECIFICATION.md)).
+- **Signatures you can check.** Definitions, outcome records and summaries are signed the same way, with a key id, and `python -m adef sign` and `verify` do it ([§AC](SPECIFICATION.md)).
+- **Agent Skills.** `agent.skill_refs[]` points at skills in the `SKILL.md` format ([§AE](SPECIFICATION.md)).
+- **Open Agent Specification.** A two-way converter, checked against Oracle's own library.
 - **New name.** AAIF is now ADEF. Existing documents stay valid, and the old identifiers work throughout 3.x ([§AB](SPECIFICATION.md)).
 - **Corrections.** The comparison with other agent formats, the MCP guidance, and the status of the OpenAI Assistants converter.
 
@@ -87,12 +91,14 @@ PYTHONPATH=tools python -m adef validate examples/invoice-chaser.json
 PYTHONPATH=tools python -m adef convert  examples/invoice-chaser.json --target agentspec --output agent.agentspec.json
 PYTHONPATH=tools python -m adef import   agent.agentspec.json --source agentspec
 PYTHONPATH=tools python -m adef check-outcome examples/outcome-verified.json --definition examples/invoice-chaser.json
+PYTHONPATH=tools python -m adef check-summary examples/outcome-summary.json --records examples --definition examples/invoice-chaser.json --jwks examples/keys/example-verifier.jwks.json
 python tools/validate.py --all
 
 # test suites (also run in CI)
 python tools/test_conformance.py   # tests/conformance/ must-pass + must-reject corpus
 python tools/test_registries.py    # registries/ ↔ schema-enum consistency
 python tools/test_outcomes.py      # outcome verification rules, digests, old names
+python tools/test_summaries.py     # outcome summaries and signatures
 python tools/test_agentspec.py     # Open Agent Specification converter, both directions
 python tools/test_roundtrip.py     # legacy OpenAI Assistants converter
 ```
@@ -125,12 +131,14 @@ python tools/test_roundtrip.py     # legacy OpenAI Assistants converter
 | [schema/agent.schema.json](schema/agent.schema.json) | JSON Schema (draft 2020-12) — agent definition |
 | [schema/agent-state.schema.json](schema/agent-state.schema.json) | JSON Schema (draft 2020-12) — agent state checkpoint |
 | [schema/outcome-verification.schema.json](schema/outcome-verification.schema.json) | JSON Schema (draft 2020-12) — outcome verification record |
+| [schema/outcome-summary.schema.json](schema/outcome-summary.schema.json) | JSON Schema (draft 2020-12) — outcome summary: counts of records per verdict over a period |
 | [context.jsonld](context.jsonld) | JSON-LD context mapping all ADEF terms to URIs (schema.org, PROV-O, Dublin Core, ADEF vocab) |
 | [examples/invoice-chaser.json](examples/invoice-chaser.json) | Worker agent: AR automation with MCP tool, Redis + Postgres memory, EU compliance |
 | [examples/research-summarizer.json](examples/research-summarizer.json) | Worker agent: web research with multi-provider fallbacks, Qdrant vector memory, evaluation |
 | [examples/orchestrator-pipeline.json](examples/orchestrator-pipeline.json) | Orchestrator: sequential 4-agent BI pipeline with human-in-the-loop |
 | [examples/code-review-swarm.json](examples/code-review-swarm.json) | Orchestrator: parallel 3-reviewer swarm with consensus + synthesizer |
 | [examples/invoice-chaser-checkpoint.json](examples/invoice-chaser-checkpoint.json) | Agent State: Invoice Chaser mid-run checkpoint in `awaiting_approval` status |
+| [examples/outcome-summary.json](examples/outcome-summary.json) | Outcome summary: the two records for one contract, counted and signed. Public key in [examples/keys/](examples/keys/) |
 | `examples/outcome-*.json` | Outcome records for Invoice Chaser: [verified](examples/outcome-verified.json), [not achieved](examples/outcome-not-achieved.json), [unable to confirm](examples/outcome-unable-to-confirm.json) |
 | [examples/platform-manifest.json](examples/platform-manifest.json), [examples/conformance-report.json](examples/conformance-report.json) | Platform manifest and conformance report of a fictional runtime |
 | [tests/conformance/](tests/conformance/) | Normative test corpus: must-pass (`valid/`) and must-reject (`invalid/`, `invalid-semantic/`) fixtures |

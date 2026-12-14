@@ -231,6 +231,36 @@
                 "otel_metrics": { "type": "boolean" },
                 "otlp_export":  { "type": "boolean" }
               }
+            },
+
+            "outcome": {
+              "type": "object",
+              "description": "Outcome verification (SPECIFICATION §AA, §AD). Introduced in 3.5.",
+              "additionalProperties": false,
+              "properties": {
+                "verification": { "type": "boolean", "description": "The platform records run_id and run times so that outcome verification records can refer to its runs, and passes agent.outcome_contracts[] on to the verifier it is configured with." },
+                "summaries":    { "type": "boolean", "description": "The platform can state how many runs a contract applied to in a period (runs_total of an outcome summary)." }
+              }
+            },
+
+            "skill": {
+              "type": "object",
+              "description": "Agent Skills (SPECIFICATION §AE). Introduced in 3.5.",
+              "additionalProperties": false,
+              "properties": {
+                "agentskills": { "type": "boolean", "description": "The platform loads the skills named in agent.skill_refs[] in the SKILL.md format." },
+                "mcp":         { "type": "boolean", "description": "The platform can load a skill from a skill:// URI on an MCP server." }
+              }
+            },
+
+            "signature": {
+              "type": "object",
+              "description": "Signatures (SPECIFICATION §AC). Introduced in 3.5.",
+              "additionalProperties": false,
+              "properties": {
+                "verify":     { "type": "boolean", "description": "The platform verifies signatures[] on import against keys its operator trusts." },
+                "algorithms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "JWS alg values the platform can verify, for example 'EdDSA'." }
+              }
             }
           }
         },

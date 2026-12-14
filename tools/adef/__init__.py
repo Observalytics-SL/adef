@@ -88,10 +88,11 @@ def validate(data: dict[str, Any], strict_formats: bool = False) -> list[str]:
     Returns a list of human-readable error strings.
     An empty list means the document is valid.
 
-    The schema is selected by the 'x-sc-schema' key in *data*; without it, the
-    agent definition schema is used. Outcome contracts and outcome verification
-    records are also checked against the rules of SPECIFICATION §AA.5 that can
-    be decided from the document alone.
+    The schema is selected by the 'x-sc-schema' key in *data*. Without it, an
+    outcome record or summary is recognised by its identifier, and anything
+    else is taken to be an agent definition. Outcome contracts, outcome verification
+    records and outcome summaries are also checked against the rules of
+    SPECIFICATION §AA.5 and §AD that can be decided from the document alone.
 
     strict_formats: also enforce `format: uuid` and `format: date-time`.
     JSON Schema treats formats as annotations, so this is off by default and
@@ -105,13 +106,23 @@ def validate(data: dict[str, Any], strict_formats: bool = False) -> list[str]:
         return outcomes.check_contracts(data)
     if name == "outcome-verification.schema.json":
         return outcomes.check_record(data)
+    if name == "outcome-summary.schema.json":
+        from . import summary
+        return summary.check_summary(data)
     return []
 
 
 def _schema_name(data: dict[str, Any]) -> str:
     # Default to the agent definition, the primary document type. Do NOT rely on
     # alphabetical order: sibling schemas (agent-state) would shadow it.
-    return data.get(X_SC_SCHEMA_KEY, "agent.schema.json")
+    if X_SC_SCHEMA_KEY in data:
+        return data[X_SC_SCHEMA_KEY]
+    # The two outcome document types are recognised by their identifier.
+    if "summary_id" in data:
+        return "outcome-summary.schema.json"
+    if "verification_id" in data:
+        return "outcome-verification.schema.json"
+    return "agent.schema.json"
 
 
 def schema_errors(data: dict[str, Any], strict_formats: bool = False) -> list[str]:

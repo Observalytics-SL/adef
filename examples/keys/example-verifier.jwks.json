@@ -1,0 +1,10 @@
+{
+  "keys": [
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "kid": "https://rivera-consulting.example/keys/2026-12",
+      "x": "uhvoFtiz290uU3mKHkh1JpnaLqP0H470_G98gBO1dzY"
+    }
+  ]
+}

@@ -37,6 +37,26 @@ Backward-compatible (MINOR). Every valid 3.4 document is valid under 3.5.
 
 The idea of a run-level outcome verification record was proposed by [@sarzho33-design](https://github.com/sarzho33-design) in issue #1. The design, schema and tooling here are the project's own.
 
+**Signatures (SPECIFICATION §AC)** — one format for every ADEF document.
+
+- `provenance.signatures[]` on a definition, and `signatures[]` on an outcome record or summary: JSON Web Signatures with a detached payload over the canonical JSON of the document without its signature fields. Each names its key (`kid`) and algorithm; Ed25519 is the required one.
+- Several parties can sign the same document, and signing never changes a digest.
+- `python -m adef keygen`, `sign` and `verify`, and `--jwks` on `check-outcome` and `check-summary`. Needs the `cryptography` package; the rest of the tooling does not.
+- `provenance.signature`, which names neither key nor algorithm, is deprecated and still accepted.
+
+**Outcome summaries (SPECIFICATION §AD)** — `schema/outcome-summary.schema.json`.
+
+- Counts the outcome records of one agent for one contract over a period: runs, and records per verdict. Superseded records are not counted.
+- Carries a digest of the counted records, so anyone who holds them can recompute it: `python -m adef summarize-outcomes` and `check-summary`.
+- `runs_total` minus the counts shows how many runs nobody checked. The summary is a claim by its issuer, and §AD.3 says what it does not show.
+- An SC-014 (ACPM) 1.1 profile can cite a summary as its track record.
+
+**Agent Skills references (SPECIFICATION §AE)** — `agent.skill_refs[]` points at skills in the `SKILL.md` format by URL, relative path or `skill://` URI on an MCP server, with an optional digest. `agent.skills[]` keeps its meaning as routing tags.
+
+**Capabilities** — `outcome.verification`, `outcome.summaries`, `skill.agentskills`, `skill.mcp` and `signature.verify`, in the registry and the platform manifest.
+
+**OpenTelemetry (SPECIFICATION §J)** — an informative mapping from the ADEF span names to the GenAI semantic conventions.
+
 **Two-way converter for Open Agent Specification** — `adef.agentspec`, `python -m adef convert --target agentspec` and `import --source agentspec`.
 
 - Converts one agent to an Agent Spec `Agent` component and back: name, description, instructions, model and tools use native fields.
@@ -44,7 +64,7 @@ The idea of a run-level outcome verification record was proposed by [@sarzho33-d
 - An Agent Spec runtime does not act on the ADEF-only sections (memory, orchestration, constraints, outcome contracts and others); the converter lists them. Flows, swarms and manager-worker groups are not converted.
 - `tools/test_agentspec.py` checks both directions, and loads every export with Oracle's `pyagentspec` 26.3.1 in CI.
 
-**Tooling** — `validate(..., strict_formats=True)` and `--strict-formats` enforce `uuid` and `date-time`; the default is unchanged. `tools/validate.py` accepts file names and `--all`.
+**Tooling** — An outcome record or summary is recognised by its identifier, so `validate` no longer needs `x-sc-schema` for them. `validate(..., strict_formats=True)` and `--strict-formats` enforce `uuid` and `date-time`; the default is unchanged. `tools/validate.py` accepts file names and `--all`.
 
 ### Changed
 

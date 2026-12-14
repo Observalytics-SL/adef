@@ -1,0 +1,31 @@
+{
+  "x-sc-schema": "agent.schema.json",
+  "sc_standard": "SC-006",
+  "sc_version": "2.1.0",
+  "agent": {
+    "name": "Minimal Agent",
+    "goal": "Answer questions helpfully.",
+    "skill_refs": [
+      {
+        "id": "invoice-reminders",
+        "uri": "https://skills.example.com/invoice-reminders/SKILL.md",
+        "digest": "sha256:abababababababababababababababababababababababababababababababab"
+      },
+      {
+        "id": "house-style",
+        "uri": "skills/house-style",
+        "required": false
+      },
+      {
+        "id": "ledger-lookup",
+        "uri": "skill://finance/ledger-lookup/SKILL.md",
+        "mcp_server": "https://mcp.example.com/mcp"
+      }
+    ],
+    "required_capabilities": [
+      "skill.agentskills",
+      "skill.mcp"
+    ]
+  },
+  "_comment": "Agent Skills by URL, by relative path and from an MCP server."
+}

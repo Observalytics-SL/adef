@@ -21,6 +21,7 @@ schema/                   # five JSON Schema 2020-12 files (the source of truth)
   platform-manifest.schema.json
   conformance-report.schema.json
   outcome-verification.schema.json
+  outcome-summary.schema.json
 examples/                 # valid instances of each schema
 registries/               # extension registries
 tests/conformance/        # must-pass and must-reject fixtures
@@ -35,11 +36,12 @@ tools/                    # reference package, validator and test suites
 ## Local setup
 
 ```bash
-python -m pip install jsonschema
+python -m pip install jsonschema cryptography
 python tools/validate.py --all
 python tools/test_conformance.py
 python tools/test_registries.py
 python tools/test_outcomes.py
+python tools/test_summaries.py
 python tools/test_agentspec.py
 python tools/test_roundtrip.py
 ```

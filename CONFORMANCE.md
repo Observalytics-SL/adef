@@ -22,6 +22,7 @@ python -m pip install jsonschema
 python tools/test_conformance.py   # corpus: valid, invalid, invalid-semantic
 python tools/test_registries.py    # registry consistency
 python tools/test_outcomes.py      # outcome verification across documents (§AA)
+python tools/test_summaries.py     # outcome summaries (§AD) and signatures (§AC)
 ```
 
 Files in `invalid-semantic/` pass JSON Schema but break a rule of §AA.5. They only apply if you support outcome verification, which is optional and not part of any level.
@@ -35,7 +36,7 @@ A **Consumer** claim additionally requires you to demonstrate enforcement of the
 | Portable | **Enforce `constraints[]`** (system-prompt + output filter); treat `tools[].endpoint` as untrusted. |
 | Multi-agent | Execute the declared topology (`pipeline`/`parallel`/`handoff`) and evaluate structured Conditions (§V) deterministically, or degrade per `safety_level`. |
 | Observable | Emit OTEL traces and run `evaluation.metrics[]` gates. |
-| Enterprise | Enforce `compliance` (`data_residency`, `pii_handling`, `human_in_the_loop`), write an immutable `audit_log`, and verify `provenance.signature` when present. |
+| Enterprise | Enforce `compliance` (`data_residency`, `pii_handling`, `human_in_the_loop`), write an immutable `audit_log`, and verify the definition's signatures (§AC) when present. |
 | Stateful | Capture/restore Agent State (§Q); verify `checksum` and `migration_token` before restore. |
 
 Unsupported `required_capabilities[]` or Condition `lang`s MUST be handled per the agent's `safety_level` (§R) — silent stripping is a violation.

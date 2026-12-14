@@ -177,6 +177,8 @@
     "updated_at":        { "@id": "dcterms:modified",     "@type": "xsd:dateTime" },
     "license":           { "@id": "dcterms:license",      "@type": "@id" },
     "sc_refs":           { "@id": "dcterms:relation",     "@container": "@list" },
-    "signature":         { "@id": "adef:signature" }
+    "signature":         { "@id": "adef:signature" },
+    "signatures":        { "@id": "adef:signatures",     "@container": "@set" },
+    "skill_refs":        { "@id": "adef:skillRefs",      "@container": "@set" }
   }
 }

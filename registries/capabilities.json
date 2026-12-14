@@ -3,7 +3,7 @@
   "sc_standard": "SC-006",
   "description": "Canonical vocabulary for agent.required_capabilities[] and platform manifest capability advertisement (SPECIFICATION §R, §U). Dot-namespaced '<category>.<capability>' strings. Platforms declare which of these they support; agents declare which they require; orchestrators match the two before dispatch.",
   "registration_policy": "Expert Review. New capabilities must be orthogonal to existing ones and reference the spec section that defines the behaviour they gate.",
-  "updated_at": "2026-06-11",
+  "updated_at": "2026-12-14",
   "entries": [
     { "id": "tool.function",           "category": "tool",          "status": "standard", "since": "2.0.0", "spec": "§G", "meaning": "In-process function calling." },
     { "id": "tool.mcp",                "category": "tool",          "status": "standard", "since": "2.0.0", "spec": "§G", "meaning": "Model Context Protocol tool invocation." },
@@ -28,6 +28,11 @@
     { "id": "io.batch",                "category": "io",            "status": "standard", "since": "2.0.0", "spec": "§D", "meaning": "Batch input mode." },
     { "id": "auth.vault",              "category": "auth",          "status": "standard", "since": "2.1.0", "spec": "§L", "meaning": "External vault secret resolution (vault_ref)." },
     { "id": "state.checkpoint",        "category": "state",         "status": "standard", "since": "3.0.0", "spec": "§Q", "meaning": "Agent State checkpoint capture." },
-    { "id": "state.restore",           "category": "state",         "status": "standard", "since": "3.0.0", "spec": "§Q", "meaning": "Agent State restore and resume." }
+    { "id": "state.restore",           "category": "state",         "status": "standard", "since": "3.0.0", "spec": "§Q", "meaning": "Agent State restore and resume." },
+    { "id": "outcome.verification",    "category": "outcome",       "status": "standard", "since": "3.5.0", "spec": "§AA", "meaning": "Runs are identified and timed so that outcome verification records can refer to them; outcome contracts are passed to the configured verifier." },
+    { "id": "outcome.summaries",       "category": "outcome",       "status": "standard", "since": "3.5.0", "spec": "§AD", "meaning": "The platform can state the number of runs a contract applied to in a period." },
+    { "id": "skill.agentskills",       "category": "skill",         "status": "standard", "since": "3.5.0", "spec": "§AE", "meaning": "Loads the Agent Skills named in agent.skill_refs[]." },
+    { "id": "skill.mcp",               "category": "skill",         "status": "standard", "since": "3.5.0", "spec": "§AE", "meaning": "Loads a skill from a skill:// URI on an MCP server." },
+    { "id": "signature.verify",        "category": "signature",     "status": "standard", "since": "3.5.0", "spec": "§AC", "meaning": "Verifies signatures[] on import against keys the operator trusts." }
   ]
 }

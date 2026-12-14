@@ -43,7 +43,7 @@ ADEF defines a portable AI agent so a definition created in one runtime can be i
 3. **Tool-protocol agnostic** — supports `function`, `mcp`, `http`, `openapi` in a unified tool object.
 4. **Safety is first-class** — `constraints[]` and `compliance` are normative; runtimes MUST enforce them.
 5. **Composable** — `context[].schema_ref` can point at other Schema Commons standards; `orchestration.subagents[]` links to other ADEF definitions.
-6. **Verifiable** — `provenance.signature` allows receivers to cryptographically verify an agent's origin.
+6. **Verifiable** — `provenance.signatures[]` allows receivers to cryptographically verify an agent's origin (§AC).
 7. **Observable by default** — `telemetry` and `evaluation` blocks are first-class, not afterthoughts.
 
 ---
@@ -109,6 +109,7 @@ AgentDefinition (root)
 | `agent.goal` | string | ✓ | Primary objective — defines success. |
 | `agent.instructions` | string | | System prompt / persona / rules. Injected before every turn. |
 | `agent.skills[]` | string[] | | Capability tags for routing (e.g. `"email"`, `"sql"`, `"code-review"`). |
+| `agent.skill_refs[]` | object[] | | **v3.5** — Agent Skills the agent uses: `{id, uri, mcp_server, digest, required}`. See §AE. |
 | `agent.constraints[]` | string[] | | Hard rules in plain language. A runtime MUST enforce every one (§I, §L); the Portable level requires at least one. |
 | `agent.required_capabilities[]` | string[] | | Runtime capabilities this agent **requires**. An importing platform MUST reject or warn if any declared capability is unsupported. See §R for the standard vocabulary. |
 
@@ -263,7 +264,8 @@ AgentDefinition (root)
 | `updated_at` | datetime | ISO 8601 UTC last-modified timestamp. |
 | `license` | string | SPDX ID or URL (e.g. `"CC-BY-4.0"`, `"MIT"`). |
 | `sc_refs[]` | string[] | Other SC standards this agent depends on (e.g. `["SC-005"]`). |
-| `signature` | string | Base64 Ed25519 signature over the RFC 8785 canonical JSON of the document without this field. |
+| `signatures[]` | string[] | **v3.5** — Signatures as detached JWS, each naming its key and algorithm (§AC). |
+| `signature` | string | Deprecated since 3.5 in favour of `signatures[]`. Base64 Ed25519 signature over the RFC 8785 canonical JSON of the document without its signature fields. |
 
 ---
 
@@ -435,6 +437,22 @@ Every conforming runtime SHOULD emit the following OpenTelemetry signals per age
 
 Up to 3.4 these names started with `aaif.agent.` and `aaif_agent_`; see §AB for the transition.
 
+**Mapping to the OpenTelemetry GenAI conventions (informative).** A runtime that already emits the GenAI conventions [OTEL-GENAI] does not need a second set of spans. The ADEF names above correspond to them as follows. The GenAI agent conventions still have Development status, so check the names against the version in use.
+
+| ADEF | GenAI conventions |
+|------|-------------------|
+| span `adef.agent.run` | span with `gen_ai.operation.name` = `invoke_agent` |
+| span `adef.agent.llm_call` | span with `gen_ai.operation.name` = `chat` |
+| span `adef.agent.tool_call` | span with `gen_ai.operation.name` = `execute_tool` |
+| `agent.id`, `agent.name` | `gen_ai.agent.id`, `gen_ai.agent.name` |
+| `agent.version` | `gen_ai.agent.version`, where the version in use defines it |
+| `model.provider`, `llm.provider` | `gen_ai.provider.name` |
+| `model.name`, `llm.model` | `gen_ai.request.model` |
+| `llm.input_tokens`, `llm.output_tokens` | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` |
+| `tool.name` | `gen_ai.tool.name` |
+
+An outcome verification record links to the run's trace through `trace_context.traceparent` (§AA.3), whichever names the spans use.
+
 **Metrics:**
 - `adef_agent_run_duration_ms` (histogram)
 - `adef_agent_run_total` (counter, labels: `status=success|error|timeout`)
@@ -472,7 +490,7 @@ Set `evaluation.judge_model` to a model ≥ quality of the agent model. The runt
 - Be alert to **prompt injection** in `context[type=url]` values fetched at runtime. Strip or sandbox untrusted content.
 - `compliance.data_residency` MUST be respected — route only to providers with data centres in the declared region.
 - `compliance.audit_log = true` requires an append-only, tamper-evident log of all invocations.
-- `provenance.signature` should be verified before executing an agent from an untrusted source.
+- The signatures on a definition (§AC) should be verified before executing an agent from an untrusted source.
 - A run that the agent reports as successful is not evidence that its outcome occurred. Use outcome verification (§AA) where that difference matters.
 
 ---
@@ -486,7 +504,7 @@ Set `evaluation.judge_model` to a model ≥ quality of the agent model. The runt
 | **Portable** | Tooled + `constraints[]` non-empty + resolvable `tools[].endpoint`. |
 | **Multi-agent** | Portable + `orchestration.role` declared + ≥1 `subagents[]` or `handoff[]`. |
 | **Observable** | Portable + `telemetry.tracing = true` + ≥1 `evaluation.metrics[]`. |
-| **Enterprise** | Observable + `compliance.safety_level` declared + `compliance.audit_log = true` + `provenance.signature` present. |
+| **Enterprise** | Observable + `compliance.safety_level` declared + `compliance.audit_log = true` + a signature present: `provenance.signatures[]` (§AC) or, for documents written before 3.5, `provenance.signature`. |
 | **Stateful** *(advanced)* | Enterprise + `required_capabilities[]` declared + `state.checkpoint` capability + Agent State checkpoints (§Q) supported. |
 
 ### Conformance scope guidance
@@ -547,7 +565,7 @@ Two drafts address outcomes themselves. **draft-schrock-ep-outcome-binding** (Ju
 | `memory[scope=long_term]` | MemGPT archival memory / Mem0 persistent memory |
 | `compliance.human_in_the_loop` | LangGraph `interrupt()` / HITL approval nodes |
 | `telemetry.otlp_endpoint` | OpenTelemetry / LangSmith / Langfuse / Arize Phoenix |
-| `provenance.signature` | W3C PROV / DIF VC (future) |
+| `provenance.signatures[]` | JWS [RFC 7515] over JCS [RFC 8785], as in A2A signed Agent Cards and SC-013 |
 | `agent-state.schema.json` | draft-gaikwad-aps-profile (storage layer, complementary) |
 | `outcome-verification.schema.json` | draft-schrock-ep-outcome-binding (comparable aim, bound to an authorization) |
 
@@ -587,7 +605,7 @@ An Agent Spec runtime runs the converted agent with its model, prompt and tools.
 | 3.2.0 | 2026-06 | Structured **Condition** type (§V) for `when`/`handoff.condition`/`filter`/`hitl.trigger` — deterministic `jsonpath`/`jmespath`/`cel`/`jsonlogic`/`always`/`never` expressions, with bare strings demoted to advisory hints. Provider extensibility: `openrouter` + `vertex_ai` enum values, plus `model.provider_id` and `model.base_url` to make `provider: "custom"` deterministically routable. All backward-compatible (string conditions still validate). |
 | 3.3.0 | 2026-06 | Reserved extension namespace (§W): `x-*` keys and `_comment` at document root of all three schemas. |
 | 3.4.0 | 2026-06 | Community **extension registries** (§X) with IANA-style registration policies; **conformance self-certification** program (§Y) + `conformance-report.schema.json`; bidirectional OpenAI Assistants converter; RFC 2119 terminology + §Z references. Backward-compatible. |
-| 3.5.0 | Unreleased | Renamed from AAIF to **ADEF**, with the old names as deprecated aliases (§AB). **Outcome verification** (§AA): `agent.outcome_contracts[]` and `outcome-verification.schema.json`. Corrected prior art (§N) and MCP guidance (§G); the OpenAI Assistants converter is now legacy. Two-way converter for Open Agent Specification (§N). Backward-compatible. |
+| 3.5.0 | Unreleased | Renamed from AAIF to **ADEF**, with the old names as deprecated aliases (§AB). **Outcome verification** (§AA): `agent.outcome_contracts[]` and `outcome-verification.schema.json`. Corrected prior art (§N) and MCP guidance (§G); the OpenAI Assistants converter is now legacy. Two-way converter for Open Agent Specification (§N). **Signatures** as detached JWS with a key id (§AC), **outcome summaries** (§AD), **Agent Skills references** (§AE), new capabilities, and a mapping to the OpenTelemetry GenAI conventions (§J). Backward-compatible. |
 
 ---
 
@@ -705,6 +723,11 @@ Capabilities use a dot-namespaced string format: `<category>.<capability>`.
 | `auth.vault` | Security | External vault secret resolution (`vault_ref`) |
 | `state.checkpoint` | State | Agent State checkpoint capture (v3) |
 | `state.restore` | State | Agent State restore and resume (v3) |
+| `outcome.verification` | Outcome | Runs are identified and timed so that outcome records can refer to them; contracts are passed to the configured verifier (v3.5, §AA) |
+| `outcome.summaries` | Outcome | The platform can state how many runs a contract applied to in a period (v3.5, §AD) |
+| `skill.agentskills` | Skill | Loads the Agent Skills in `agent.skill_refs[]` (v3.5, §AE) |
+| `skill.mcp` | Skill | Loads a skill from a `skill://` URI on an MCP server (v3.5, §AE) |
+| `signature.verify` | Security | Verifies `signatures[]` on import (v3.5, §AC) |
 
 ### Platform behaviour on unsatisfied capabilities
 
@@ -1029,7 +1052,7 @@ Records validate against [`schema/outcome-verification.schema.json`](schema/outc
 | `verification_id` | ✓ | UUID of this record. |
 | `agent_id` | ✓ | The agent that was executed. |
 | `agent_version` | (✓) | Version of the definition. Required if the definition declares one. |
-| `agent_definition_digest` | | `sha256:` digest over the RFC 8785 canonical JSON of the definition document without `provenance.signature`. Signing a definition, or signing it again, does not change the digest. |
+| `agent_definition_digest` | | `sha256:` digest over the RFC 8785 canonical JSON of the definition document without its signature fields (§AC.1). Signing a definition, or signing it again, does not change the digest. |
 | `run_id` | ✓ | The run, as in Agent State (§Q). |
 | `run_started_at`, `run_ended_at` | ✓, (✓) | Run times. The end is required if the contract has a window. |
 | `trace_context` | | `{traceparent, tracestate}` (W3C Trace Context). Links to the trace without copying it. |
@@ -1040,7 +1063,7 @@ Records validate against [`schema/outcome-verification.schema.json`](schema/outc
 | `verified_at` | ✓ | When the verdict was reached. |
 | `evidence[]` | (✓) | `{source, source_type, observed_at, description, reference, uri, digest}`. Required for `verified` and `not_achieved`. |
 | `supersedes` | | `verification_id` of the record this one replaces. |
-| `signature` | | Base64 Ed25519 signature by the verifier over the canonical JSON of the record without this field. |
+| `signatures[]` | | Signatures by the verifier over the record (§AC). |
 
 ### AA.4 Verdicts and independence
 
@@ -1080,7 +1103,7 @@ Records are **immutable**. A later check produces a new record with a new `verif
 ### AA.7 What a record does not show
 
 - **Causation.** A verified outcome occurred; it does not follow that the agent brought it about.
-- **Truth of the evidence.** `digest` shows that stored evidence has not changed, and `signature` shows who issued the record. Neither shows that the observation was correct.
+- **Truth of the evidence.** `digest` shows that stored evidence has not changed, and a signature shows who issued the record. Neither shows that the observation was correct.
 - **Declaration in advance, by itself.** `declared_at` is the producer's own statement. A contract in a versioned definition, with `agent_definition_digest`, is stronger, and stronger still if the definition is signed or published before the run.
 
 ### AA.8 Security and privacy
@@ -1125,6 +1148,118 @@ Until 3.4.0 this standard was called AAIF, Autonomous Agent Interchange Format. 
 
 ---
 
+## AC. Signatures
+
+**v3.5.** Optional. One way to sign every ADEF document, so that a receiver can tell who vouches for it.
+
+### AC.1 Format
+
+A signature is a JSON Web Signature [RFC 7515] in compact serialization with a detached payload: `<protected header>..<signature>`, both parts base64url without padding, and nothing between the two dots.
+
+- The **payload** is the RFC 8785 canonical JSON of the document without its signature fields: `signature` and `signatures` at the root and in `provenance`. If that leaves `provenance` empty, `provenance` is left out as well. The payload is not transmitted; the verifier computes it from the document.
+- The **protected header** MUST contain `alg` and `kid`. It MUST NOT contain `crit` or `b64`.
+- Implementations that sign or verify MUST support `alg` `EdDSA` with Ed25519 [RFC 8037], and MAY support others.
+
+Signatures are stored as an array of such strings: in `signatures[]` at the root of an outcome verification record and an outcome summary, and in `provenance.signatures[]` of an agent definition. Because no signature covers another, several parties can sign the same document, in any order, and a signature can be added later. `agent_definition_digest` and `records_digest` are taken over the same payload, so signing never changes a digest.
+
+`provenance.signature`, the single string of earlier versions, names neither a key nor an algorithm. It is deprecated; producers SHOULD write `signatures[]`.
+
+### AC.2 Verifying
+
+1. Compute the payload from the document as received.
+2. For each signature, read `kid` from the protected header and look the key up **among the keys the verifier already trusts** for this purpose: a JWK Set [RFC 7517] obtained from the publisher out of band, from a registry entry (SC-013), or from the operator's own configuration.
+3. Verify the JWS over `<protected header>.<base64url(payload)>`.
+
+A verifier MUST NOT take a key from the document it is verifying, and MUST NOT trust a key only because a header names where to fetch it. A document is accepted if at least one signature verifies under a trusted key and none fails; a signature whose key the verifier does not know is neither. What a missing or unknown signature means is the receiver's policy; §L recommends verifying before running an agent from an untrusted source.
+
+```bash
+python -m adef keygen --kid acme-2026 --private key.jwk --public keys.json
+python -m adef sign   agent.json --key key.jwk
+python -m adef verify agent.json --jwks keys.json
+```
+
+### AC.3 What a signature shows
+
+That the holder of a key signed exactly these bytes. It does not show that an agent is safe, that an outcome record's evidence is true, or that a summary's counts are complete. Whether the key belongs to the party it claims to be depends entirely on where the verifier got it.
+
+---
+
+## AD. Outcome summaries
+
+**v3.5.** Optional. A summary counts the outcome verification records (§AA) of one agent for one outcome contract over a period. It answers the question a buyer or auditor asks first: how often did this agent do what it was meant to do, according to someone who checked? Schema: `outcome-summary.schema.json`.
+
+### AD.1 The document
+
+| Field | Req | Description |
+|-------|-----|-------------|
+| `sc_standard`, `sc_version` | ✓ | `"SC-006"` and the schema version. |
+| `summary_id` | ✓ | UUID of this summary. Summaries are immutable. |
+| `agent_id` | ✓ | The agent whose runs are counted. |
+| `agent_version` | | If present, only runs of this version are counted. |
+| `contract_id` | ✓ | The outcome contract. One summary covers one contract. |
+| `expected_outcome` | | Copy of the contract's text, for readers without the definition. |
+| `period` | ✓ | `{start, end}`. A run is counted if `run_started_at` is at or after `start` and before `end`. |
+| `runs_total` | ✓ | Runs in the period to which the contract applied, with or without a record. |
+| `verdicts` | ✓ | `{verified, not_achieved, unable_to_confirm}`: the number of counted records per verdict. All three are required. |
+| `records_digest` | ✓ | Digest of the counted records (AD.2). |
+| `records_uri` | | Where the records can be obtained. |
+| `issuer` | ✓ | `{type, id}`, with type `operator`, `verifier` or `third_party`. |
+| `issued_at` | ✓ | When the summary was compiled. |
+| `signatures[]` | | Signatures over the summary (§AC). |
+
+### AD.2 Rules
+
+1. A record is counted if it has the summary's `agent_id` and `contract_id`, the summary's `agent_version` if there is one, a `run_started_at` in the period, and complies with §AA.5. Records with a `run_contract` are never counted.
+2. Only the current record of a run is counted: a record that another record supersedes (§AA.6) is not. A run has at most one current record per contract.
+3. The three counts add up to no more than `runs_total`. The difference is the number of runs that nobody checked, and a reader SHOULD treat it as such.
+4. `period.start` is before `period.end`, and `issued_at` is not before `period.end`.
+5. `records_digest` is the SHA-256, written as `sha256:` and 64 hexadecimal digits, over the RFC 8785 canonical JSON of an array that holds the digest of every counted record, sorted ascending. A record's digest is the SHA-256 over its canonical JSON without its signature fields (§AC.1).
+
+Anyone who holds the records can recompute the counts and the digest:
+
+```bash
+python -m adef summarize-outcomes records/ --definition agent.json --contract reminders-accepted \
+       --start 2026-12-01T00:00:00Z --end 2027-01-01T00:00:00Z --runs-total 31 --issuer acme-audit
+python -m adef check-summary summary.json --records records/ --definition agent.json --jwks keys.json
+```
+
+Example: [`outcome-summary.json`](examples/outcome-summary.json) counts the two example records for the contract `reminders-accepted`. It is signed, and [`examples/keys/example-verifier.jwks.json`](examples/keys/example-verifier.jwks.json) holds the public key.
+
+### AD.3 What a summary does not show
+
+- **Completeness.** `runs_total` is the issuer's own statement. Records cannot confirm it, and an issuer who leaves out both a failed run and its record produces a summary that checks out. A count from the platform that executed the runs, or a summary issued by a party other than the operator, is stronger. `issuer.type` says which it is.
+- **Truth of the records.** A summary inherits every limit of the records it counts (§AA.7).
+- **The future.** It describes one period and, if `agent_version` is given, one version.
+
+A consumer that cannot obtain the records has a signed claim, not a recomputed fact, and SHOULD weigh it by who signed it.
+
+### AD.4 Use in other standards
+
+An SC-014 (ACPM) profile can cite a summary in `track_record[]`, which lets observed results be compared across agents; see that specification. A summary is not a conformance claim and has no place in a conformance report (§Y).
+
+---
+
+## AE. Agent Skills
+
+**v3.5.** Optional. `agent.skill_refs[]` names the Agent Skills an agent uses: packaged instructions, with optional scripts and reference files, in the `SKILL.md` format [AGENT-SKILLS]. `agent.skills[]` is unrelated to it: those are free-text tags for routing.
+
+| Field | Req | Description |
+|-------|-----|-------------|
+| `id` | ✓ | The skill's name, as in the `name` field of its `SKILL.md`. Unique within the agent. |
+| `uri` | ✓ | An `https` URL or a path relative to the definition, naming the skill's directory or its `SKILL.md`; or a `skill://` URI on an MCP server [MCP-SKILLS]. |
+| `mcp_server` | | For a `skill://` URI: the server that serves it, as a URL or an `mcp://<server-name>` reference (§G). |
+| `digest` | | `sha256:` digest of the bytes of the `SKILL.md` file. |
+| `required` | | Default `true`. |
+
+- A runtime that advertises `skill.agentskills` loads each referenced skill in the way the Agent Skills format describes: the name and description up front, the body when the skill is used.
+- If `required` is true and the runtime cannot load the skill, it MUST NOT run the agent as if it had; it rejects the agent or reports the missing skill, as for an unsatisfied capability (§R).
+- If `digest` is present and does not match, the runtime MUST treat the skill as unavailable.
+- `digest` covers `SKILL.md` only. A skill can ship scripts, and a runtime MUST apply its own policy before executing code that came with a skill. A skill fetched from a URL is untrusted input in the same way as a tool endpoint (§L).
+
+ADEF does not define the content of a skill and does not embed it. A definition that must be self-contained can carry short instructions in `agent.instructions` or `agent.context[]`.
+
+---
+
 ## Z. References
 
 ### Normative references
@@ -1138,6 +1273,9 @@ Until 3.4.0 this standard was called AAIF, Autonomous Agent Interchange Format. 
 - **[CEL]** Google, "Common Expression Language Specification", https://github.com/google/cel-spec.
 
 - **[RFC 8785]** Rundgren, A., et al., "JSON Canonicalization Scheme (JCS)", RFC 8785, 2020.
+- **[RFC 7515]** Jones, M., Bradley, J., and N. Sakimura, "JSON Web Signature (JWS)", RFC 7515, 2015.
+- **[RFC 7517]** Jones, M., "JSON Web Key (JWK)", RFC 7517, 2015.
+- **[RFC 8037]** Liusvaara, I., "CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JSON Object Signing and Encryption (JOSE)", RFC 8037, 2017.
 
 ### Informative references
 
@@ -1154,6 +1292,8 @@ Until 3.4.0 this standard was called AAIF, Autonomous Agent Interchange Format. 
 - **[SCITT-EXECUTION]** Emirdag, P. and D. Feichtinger, "AI Agent Execution Profile of SCITT", Internet-Draft, draft-emirdag-scitt-ai-agent-execution-01 (work in progress), 2026.
 - **[XAIP]** "Signed Execution Receipts for AI Agent Tool Calls (XAIP Receipts)", Internet-Draft, draft-xkumakichi-xaip-receipts-03 (work in progress), 2026.
 - **[OTEL]** OpenTelemetry, "OpenTelemetry Specification", https://opentelemetry.io/docs/specs/.
+- **[AGENT-SKILLS]** "Agent Skills Specification", https://agentskills.io/specification.
+- **[MCP-SKILLS]** Model Context Protocol, "Skills extension" (SEP-2640), https://modelcontextprotocol.io/extensions/skills/overview.
 - **[OTEL-GENAI]** OpenTelemetry, "GenAI Semantic Conventions", https://github.com/open-telemetry/semantic-conventions-genai.
 - **[OPENINFERENCE]** Arize AI, "OpenInference Semantic Conventions", https://github.com/Arize-ai/openinference.
 - **[APS]** Gaikwad, M., "Agent Persistent State Profile", Internet-Draft, draft-gaikwad-aps-profile-01 (work in progress), 2026.

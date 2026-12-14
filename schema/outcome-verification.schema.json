@@ -110,7 +110,7 @@
     },
     "agent_definition_digest": {
       "$ref": "#/$defs/digest",
-      "description": "SHA-256 over the RFC 8785 canonical JSON of the agent definition that was executed, without its provenance.signature. Ties contract_id to the exact contract text that was in force, so that a later edit of the definition is detectable."
+      "description": "SHA-256 over the RFC 8785 canonical JSON of the agent definition that was executed, without its signature fields (SPECIFICATION §AC). Ties contract_id to the exact contract text that was in force, so that a later edit of the definition is detectable."
     },
     "run_id": {
       "$ref": "#/$defs/uuid",
@@ -263,9 +263,15 @@
         }
       }
     },
-    "signature": {
-      "type": "string",
-      "description": "Optional base64-encoded Ed25519 signature by the verifier over the RFC 8785 canonical JSON of this record without this field. Shows who issued the record, not that its content is true."
+    "signatures": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+      },
+      "description": "Signatures over the RFC 8785 canonical JSON of this document without its signature fields (SPECIFICATION §AC). Each entry is a JSON Web Signature in compact form with a detached payload; its protected header names the algorithm (alg) and the key (kid). A signature by the verifier shows who issued the record, not that its content is true."
     }
   },
   "allOf": [
