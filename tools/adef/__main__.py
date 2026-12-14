@@ -68,8 +68,9 @@ def cmd_convert(args: argparse.Namespace) -> int:
             print(f"  {e}")
         return 1
 
-    from . import converters
+    from . import agentspec, converters
     targets = {
+        "agentspec":        lambda doc: agentspec.to_agentspec(doc, carry=not args.no_carry),
         "langgraph":        converters.to_langgraph,
         "crewai":           converters.to_crewai,
         "autogen":          converters.to_autogen,
@@ -80,30 +81,56 @@ def cmd_convert(args: argparse.Namespace) -> int:
         print(f"Unknown target '{args.target}'. Supported: {list(targets.keys())}")
         return 1
 
-    result = targets[target](data)
+    try:
+        result = targets[target](data)
+    except agentspec.ConversionError as error:
+        print(f"Cannot convert {args.file}: {error}", file=sys.stderr)
+        return 1
 
-    print(f"── {target.upper()} config ──")
-    print(json.dumps(result["config"], indent=2))
+    # With --output the config is written on its own, as JSON a program can read.
+    notes = sys.stderr if args.output else sys.stdout
+    if args.output:
+        _write_json(result["config"], args.output)
+    else:
+        print(f"── {target.upper()} config ──")
+        print(json.dumps(result["config"], indent=2))
 
     if result["unmapped"]:
-        print(f"\n── Unmapped ADEF fields ──")
-        print(json.dumps(result["unmapped"], indent=2))
+        if args.output:
+            print(f"Not acted on by {target}: {', '.join(result['unmapped'])}", file=notes)
+        else:
+            print(f"\n── Unmapped ADEF fields ──")
+            print(json.dumps(result["unmapped"], indent=2))
 
     if result["warnings"]:
-        print(f"\n── Warnings ──")
+        print(f"\n── Warnings ──", file=notes)
         for w in result["warnings"]:
-            print(f"  ⚠  {w}")
+            print(f"  ⚠  {w}", file=notes)
 
     return 0
 
 
+def _write_json(value: Any, target: str) -> None:
+    text = json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+    if target == "-":
+        sys.stdout.write(text)
+    else:
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(text)
+
+
 def cmd_import(args: argparse.Namespace) -> int:
     """Import a foreign agent format into an ADEF document (reverse of convert)."""
-    with open(args.file, encoding="utf-8") as f:
-        foreign = json.load(f)
+    if args.file == "-":
+        foreign = json.load(sys.stdin)
+    else:
+        with open(args.file, encoding="utf-8") as f:
+            foreign = json.load(f)
 
-    from . import converters
+    from . import agentspec, converters
+    notes: list[str] = []
     importers = {
+        "agentspec":        lambda obj: agentspec.from_agentspec(obj, carry=not args.no_carry, warnings=notes),
         "openai_assistant": converters.from_openai_assistant,
     }
     source = args.source.lower()
@@ -111,9 +138,15 @@ def cmd_import(args: argparse.Namespace) -> int:
         print(f"Unknown source '{args.source}'. Supported: {list(importers.keys())}")
         return 1
 
-    doc = importers[source](foreign)
+    try:
+        doc = importers[source](foreign)
+    except agentspec.ConversionError as error:
+        print(f"Cannot import {args.file}: {error}", file=sys.stderr)
+        return 1
     errors = validate(doc)
-    print(json.dumps(doc, indent=2))
+    _write_json(doc, args.output or "-")
+    for note in notes:
+        print(f"  ⚠  {note}", file=sys.stderr)
     if errors:
         print(f"\n⚠  Imported document is INCOMPLETE (validation errors):", file=sys.stderr)
         for e in errors:
@@ -179,18 +212,28 @@ def main() -> None:
     p_conv.add_argument(
         "--target",
         required=True,
-        choices=["langgraph", "crewai", "autogen", "openai_assistant"],
-        help="Target framework (openai_assistant is legacy: that API was shut down on 2026-08-26)",
+        choices=["agentspec", "langgraph", "crewai", "autogen", "openai_assistant"],
+        help="Target format. agentspec (Open Agent Specification) converts both ways; "
+             "openai_assistant is legacy: that API was shut down on 2026-08-26",
     )
+    p_conv.add_argument("--output", "-o", metavar="FILE",
+                        help="Write the config alone as JSON to FILE ('-' for standard output)")
+    p_conv.add_argument("--no-carry", action="store_true",
+                        help="agentspec only: do not embed the ADEF document in the component's metadata")
 
     p_imp = sub.add_parser("import", help="Import a foreign agent format into ADEF")
-    p_imp.add_argument("file", help="Path to a foreign agent JSON file")
+    p_imp.add_argument("file", help="Path to a foreign agent JSON file ('-' for standard input)")
     p_imp.add_argument(
         "--source",
         required=True,
-        choices=["openai_assistant"],
-        help="Source format (openai_assistant is legacy, for saved objects)",
+        choices=["agentspec", "openai_assistant"],
+        help="Source format: agentspec (an Open Agent Specification Agent component) or "
+             "openai_assistant (legacy, for saved objects)",
     )
+    p_imp.add_argument("--output", "-o", metavar="FILE",
+                       help="Write the ADEF document to FILE instead of standard output")
+    p_imp.add_argument("--no-carry", action="store_true",
+                       help="agentspec only: do not keep the source component under 'x-agentspec'")
 
     p_out = sub.add_parser("check-outcome", help="Check an outcome verification record")
     p_out.add_argument("record", help="Path to an outcome verification record")

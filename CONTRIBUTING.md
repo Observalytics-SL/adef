@@ -40,6 +40,7 @@ python tools/validate.py --all
 python tools/test_conformance.py
 python tools/test_registries.py
 python tools/test_outcomes.py
+python tools/test_agentspec.py
 python tools/test_roundtrip.py
 ```
 

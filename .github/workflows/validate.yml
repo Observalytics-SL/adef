@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install jsonschema
+        run: pip install jsonschema pyagentspec==26.3.1
       - name: Validate examples against schemas
         run: python tools/validate.py --all
       - name: Conformance corpus (must-pass + must-reject)
@@ -23,5 +23,7 @@ jobs:
         run: python tools/test_registries.py
       - name: Outcome verification (cross-document rules, digests, aliases)
         run: python tools/test_outcomes.py
+      - name: Open Agent Specification converter (loads exports with pyagentspec)
+        run: python tools/test_agentspec.py
       - name: Legacy OpenAI Assistants converter
         run: python tools/test_roundtrip.py

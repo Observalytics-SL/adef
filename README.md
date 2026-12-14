@@ -77,14 +77,15 @@ ADEF supports 16 providers out of the box: `openai`, `anthropic`, `google`, `ver
 
 - **Extend without forking.** Open extension points (providers, capabilities, condition languages, vault providers, memory backends, tool protocols) live in community [`registries/`](registries/) with IANA-style registration policies. Add an identifier by pull request; no schema version bump. The schema enums are just a *recommended subset*. See [SPECIFICATION §X](SPECIFICATION.md).
 - **Verify conformance.** Self-certify per level and direction against the public test suite and publish a machine-readable report at `/.well-known/adef-conformance.json`. See [CONFORMANCE.md](CONFORMANCE.md).
-- **Convert.** The reference `adef` package has one-way starter exporters for LangGraph, CrewAI and AutoGen. They map the fields with a direct equivalent and list the rest. A two-way converter for OpenAI Assistants is kept for saved objects only; OpenAI shut that API down on 2026-08-26.
+- **Convert.** The reference `adef` package converts an agent to an [Open Agent Specification](https://github.com/oracle/agent-spec) `Agent` component and back. Name, instructions, model and tools use native fields; the rest travels in the other format's extension point and is restored on the way back. An Agent Spec runtime does not act on those ADEF-only parts, and flows are not converted. There are also one-way starter exporters for LangGraph, CrewAI and AutoGen, and a converter for OpenAI Assistants that is kept for saved objects only; OpenAI shut that API down on 2026-08-26.
 - **Cite it.** [`CITATION.cff`](CITATION.cff) + a Zenodo DOI.
 - **Report issues safely.** [SECURITY.md](SECURITY.md) defines the threat model and disclosure process.
 
 ```bash
 # validate, convert, check an outcome record
 PYTHONPATH=tools python -m adef validate examples/invoice-chaser.json
-PYTHONPATH=tools python -m adef convert  examples/invoice-chaser.json --target langgraph
+PYTHONPATH=tools python -m adef convert  examples/invoice-chaser.json --target agentspec --output agent.agentspec.json
+PYTHONPATH=tools python -m adef import   agent.agentspec.json --source agentspec
 PYTHONPATH=tools python -m adef check-outcome examples/outcome-verified.json --definition examples/invoice-chaser.json
 python tools/validate.py --all
 
@@ -92,6 +93,7 @@ python tools/validate.py --all
 python tools/test_conformance.py   # tests/conformance/ must-pass + must-reject corpus
 python tools/test_registries.py    # registries/ ↔ schema-enum consistency
 python tools/test_outcomes.py      # outcome verification rules, digests, old names
+python tools/test_agentspec.py     # Open Agent Specification converter, both directions
 python tools/test_roundtrip.py     # legacy OpenAI Assistants converter
 ```
 

@@ -1,0 +1,97 @@
+{
+  "component_type": "Agent",
+  "id": "2246953c-d150-46c0-9817-c5fa541210ec",
+  "name": "CRM helper",
+  "description": null,
+  "metadata": {},
+  "inputs": [],
+  "outputs": [],
+  "llm_config": {
+    "component_type": "OllamaConfig",
+    "id": "d8424d30-24f4-4557-a7f2-a6df88a1f905",
+    "name": "llama3.2",
+    "description": null,
+    "metadata": {},
+    "model_id": "llama3.2",
+    "url": "http://localhost:11434",
+    "default_generation_parameters": null
+  },
+  "system_prompt": "You answer questions about accounts in the CRM.",
+  "tools": [
+    {
+      "component_type": "MCPTool",
+      "id": "7764d6f4-6508-40ea-94c0-b299205dc29c",
+      "name": "find_account",
+      "description": "Find an account.",
+      "metadata": {},
+      "inputs": [
+        {
+          "title": "name",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "client_transport": {
+        "$component_ref": "e2f0fb80-fc1c-4e39-9de4-ad11aefa54e9"
+      }
+    },
+    {
+      "component_type": "MCPTool",
+      "id": "f3c78ad5-af46-445f-8160-4dc8f09572bc",
+      "name": "list_contacts",
+      "description": "List the contacts of an account.",
+      "metadata": {},
+      "inputs": [
+        {
+          "title": "account_id",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "client_transport": {
+        "$component_ref": "e2f0fb80-fc1c-4e39-9de4-ad11aefa54e9"
+      }
+    },
+    {
+      "component_type": "MCPTool",
+      "id": "feaeff5d-0d9d-4d4b-9862-f89f42abc07c",
+      "name": "read file",
+      "description": null,
+      "metadata": {},
+      "inputs": [],
+      "outputs": [],
+      "client_transport": {
+        "component_type": "StdioTransport",
+        "id": "8b7a84e4-a256-4feb-adda-e4e6a8acb361",
+        "name": "local files",
+        "description": null,
+        "metadata": {},
+        "session_parameters": {
+          "read_timeout_seconds": 60.0
+        },
+        "command": "mcp-files",
+        "args": [
+          "--root",
+          "/data"
+        ],
+        "env": null,
+        "cwd": null
+      }
+    }
+  ],
+  "$referenced_components": {
+    "e2f0fb80-fc1c-4e39-9de4-ad11aefa54e9": {
+      "component_type": "StreamableHTTPTransport",
+      "id": "e2f0fb80-fc1c-4e39-9de4-ad11aefa54e9",
+      "name": "crm",
+      "description": null,
+      "metadata": {},
+      "session_parameters": {
+        "read_timeout_seconds": 60.0
+      },
+      "url": "https://crm.example.com/mcp",
+      "headers": null
+    }
+  },
+  "agentspec_version": "25.4.1"
+}

@@ -6,7 +6,9 @@ returns a framework-specific configuration dict.  These are reference stubs —
 they map the fields that have direct equivalents and surface unmappable fields
 in an 'unmapped' key so integrators know what still needs manual wiring.
 
-Supported targets:
+The two-way converter for Open Agent Specification is in `adef.agentspec`.
+
+Supported targets here:
   - langgraph        : LangGraph StateGraph configuration            (ADEF -> framework)
   - crewai           : CrewAI Crew + Agent configuration             (ADEF -> framework)
   - autogen          : Microsoft AutoGen AssistantAgent configuration (ADEF -> framework)

@@ -1,0 +1,32 @@
+{
+  "component_type": "Agent",
+  "id": "f35925ee-3248-493b-8dba-0f7072b37b23",
+  "name": "Summariser",
+  "description": "Summarises long documents.",
+  "metadata": {},
+  "inputs": [],
+  "outputs": [],
+  "llm_config": {
+    "component_type": "LlmConfig",
+    "id": "a0b720cb-c33d-4b67-864a-47b2c78c31e3",
+    "name": "claude",
+    "description": null,
+    "metadata": {},
+    "model_id": "claude-haiku-5-5",
+    "provider": "anthropic",
+    "api_provider": "bedrock",
+    "api_type": null,
+    "url": null,
+    "api_key": null,
+    "default_generation_parameters": {
+      "top_p": 0.9
+    },
+    "retry_policy": null
+  },
+  "system_prompt": "Summarise the document in five bullet points.",
+  "tools": [],
+  "toolboxes": [],
+  "human_in_the_loop": true,
+  "transforms": [],
+  "agentspec_version": "26.1.2"
+}

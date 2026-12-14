@@ -1,0 +1,27 @@
+{
+  "component_type": "Agent",
+  "id": "9e4d445e-87b2-43f5-b3d1-8f48d0b94a11",
+  "name": "Gateway agent",
+  "description": null,
+  "metadata": {},
+  "inputs": [
+    {
+      "title": "user_name",
+      "type": "string"
+    }
+  ],
+  "outputs": [],
+  "llm_config": {
+    "component_type": "OpenAiCompatibleConfig",
+    "id": "c2ce9870-a826-4299-b044-aaf78d26e173",
+    "name": "gw",
+    "description": null,
+    "metadata": {},
+    "model_id": "mistral-large-latest",
+    "url": "https://llm-gateway.example.com/v1",
+    "default_generation_parameters": null
+  },
+  "system_prompt": "Hello {{user_name}}, how can I help?",
+  "tools": [],
+  "agentspec_version": "25.4.1"
+}

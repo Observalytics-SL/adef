@@ -1,0 +1,119 @@
+{
+  "component_type": "Agent",
+  "id": "support-agent",
+  "name": "Support triage",
+  "description": "Sorts incoming support tickets and drafts a first reply.",
+  "metadata": {},
+  "inputs": [],
+  "outputs": [],
+  "llm_config": {
+    "component_type": "OpenAiConfig",
+    "id": "support-llm",
+    "name": "gpt-5.6-sol",
+    "description": null,
+    "metadata": {},
+    "model_id": "gpt-5.6-sol",
+    "api_type": "chat_completions",
+    "api_key": null,
+    "default_generation_parameters": {
+      "max_tokens": 800,
+      "temperature": 0.2
+    }
+  },
+  "system_prompt": "You sort support tickets by urgency and draft a first reply. Never promise a refund.",
+  "tools": [
+    {
+      "component_type": "ServerTool",
+      "id": "t-lookup",
+      "name": "lookup_customer",
+      "description": "Find a customer by email address.",
+      "metadata": {},
+      "inputs": [
+        {
+          "title": "email",
+          "type": "string",
+          "format": "email"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "result",
+          "type": "object"
+        }
+      ],
+      "requires_confirmation": false
+    },
+    {
+      "component_type": "RemoteTool",
+      "id": "t-ticket",
+      "name": "create_ticket",
+      "description": "Create a ticket in the help desk.",
+      "metadata": {},
+      "inputs": [
+        {
+          "title": "subject",
+          "type": "string"
+        },
+        {
+          "title": "priority",
+          "type": "string",
+          "default": "normal"
+        }
+      ],
+      "outputs": [],
+      "requires_confirmation": true,
+      "url": "https://helpdesk.example.com/api/tickets",
+      "http_method": "POST",
+      "api_spec_uri": null,
+      "data": {
+        "subject": "{{subject}}",
+        "priority": "{{priority}}"
+      },
+      "query_params": {},
+      "headers": {},
+      "sensitive_headers": {}
+    },
+    {
+      "component_type": "ClientTool",
+      "id": "t-ask",
+      "name": "ask_user",
+      "description": "Ask the user a question.",
+      "metadata": {},
+      "inputs": [
+        {
+          "title": "question",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "requires_confirmation": false
+    }
+  ],
+  "toolboxes": [
+    {
+      "component_type": "MCPToolBox",
+      "id": "tb-kb",
+      "name": "knowledge-base",
+      "description": null,
+      "metadata": {},
+      "client_transport": {
+        "component_type": "StreamableHTTPTransport",
+        "id": "tr-kb",
+        "name": "kb",
+        "description": null,
+        "metadata": {},
+        "session_parameters": {
+          "read_timeout_seconds": 60.0
+        },
+        "url": "https://kb.example.com/mcp",
+        "headers": null,
+        "sensitive_headers": null
+      },
+      "tool_filter": [
+        "search_articles"
+      ]
+    }
+  ],
+  "human_in_the_loop": false,
+  "agentspec_version": "25.4.2"
+}
