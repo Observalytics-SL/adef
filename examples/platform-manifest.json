@@ -1,14 +1,14 @@
 {
   "x-sc-schema": "platform-manifest.schema.json",
   "sc_standard": "SC-006",
-  "sc_version": "3.1.0",
+  "sc_version": "3.5.0",
   "platform": {
-    "name": "Example AAIF Runtime",
+    "name": "Example ADEF Runtime",
     "version": "1.0.0",
     "vendor": "Acme Corp",
-    "manifest_url": "https://aaif.acme.example/manifest.json",
-    "aaif_conformance_level": "Stateful",
-    "aaif_versions_supported": ["2.0.0", "2.1.0", "3.0.0", "3.2.0"],
+    "manifest_url": "https://adef.acme.example/manifest.json",
+    "adef_conformance_level": "Stateful",
+    "adef_versions_supported": ["2.0.0", "2.1.0", "3.0.0", "3.2.0", "3.5.0"],
 
     "capabilities": {
       "tool": {
@@ -77,7 +77,7 @@
     },
 
     "intake_endpoint": {
-      "url": "https://aaif.acme.example/v1/agents",
+      "url": "https://adef.acme.example/v1/agents",
       "method": "POST",
       "auth_scheme": "bearer",
       "content_type": "application/json",

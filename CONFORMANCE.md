@@ -1,13 +1,13 @@
-# AAIF Conformance & Self-Certification
+# ADEF Conformance & Self-Certification
 
-> **How a platform proves it "speaks AAIF."** Conformance is per-level, per-direction, and self-certified against a public test suite — the same model as "valid HTML5" or "OCI-compliant." No gatekeeper; credibility comes from the claim being machine-checkable. Normative rules are in [SPECIFICATION §Y](SPECIFICATION.md); §M defines the levels.
+> **How a platform proves it "speaks ADEF."** Conformance is per-level, per-direction, and self-certified against a public test suite — the same model as "valid HTML5" or "OCI-compliant." No gatekeeper; credibility comes from the claim being machine-checkable. Normative rules are in [SPECIFICATION §Y](SPECIFICATION.md); §M defines the levels.
 
 ## 1. Pick a level and a direction
 
 **Levels** (cumulative — see [§M](SPECIFICATION.md)): `Core` → `Tooled` → `Portable` → `Multi-agent` → `Observable` → `Enterprise` → `Stateful` *(advanced)*.
 
 **Directions:**
-- **Producer** — everything you *export* is valid AAIF at level L.
+- **Producer** — everything you *export* is valid ADEF at level L.
 - **Consumer** — everything you *import* at level L you also **honour** (enforce the level's normative MUSTs, not just parse them).
 - **Both.**
 
@@ -18,11 +18,13 @@
 The normative corpus is [`tests/conformance/`](tests/conformance/): every `valid/` file must validate; every `invalid/` file must be rejected for a real rule violation.
 
 ```bash
-python -m pip install -r tools/requirements.txt
-python tools/test_conformance.py SC-006-agent-interchange-format   # schema corpus
-python tools/test_registries.py  SC-006-agent-interchange-format   # registry consistency
-python tools/test_roundtrip.py   SC-006-agent-interchange-format   # interop round-trip
+python -m pip install jsonschema
+python tools/test_conformance.py   # corpus: valid, invalid, invalid-semantic
+python tools/test_registries.py    # registry consistency
+python tools/test_outcomes.py      # outcome verification across documents (§AA)
 ```
+
+Files in `invalid-semantic/` pass JSON Schema but break a rule of §AA.5. They only apply if you support outcome verification, which is optional and not part of any level.
 
 A **Consumer** claim additionally requires you to demonstrate enforcement of the level's MUSTs. The behavioural checklist:
 
@@ -43,14 +45,16 @@ Unsupported `required_capabilities[]` or Condition `lang`s MUST be handled per t
 Generate a report validating against [`schema/conformance-report.schema.json`](schema/conformance-report.schema.json) and serve it at:
 
 ```
-https://<your-platform>/.well-known/aaif-conformance.json
+https://<your-platform>/.well-known/adef-conformance.json
 ```
+
+Up to 3.4 the path was `/.well-known/aaif-conformance.json`. Serve both during 3.x; the old name is removed in 4.0 (§AB).
 
 See [`examples/conformance-report.json`](examples/conformance-report.json) for a complete example. The report declares your claimed levels/directions, the test-suite result, supported registry ids, and an attestation. Orchestrators fetch it (alongside your Platform Manifest, §U) to decide whether to dispatch an agent to you.
 
 ## 4. List yourself
 
-Add a row to [ADOPTERS.md](ADOPTERS.md) linking to your `.well-known/aaif-conformance.json`. Listing is self-service and free; the report makes the claim verifiable.
+Add a row to [ADOPTERS.md](ADOPTERS.md) linking to your `.well-known/adef-conformance.json`. Listing is self-service and free; the report makes the claim verifiable.
 
 ## What self-certification is and isn't
 
@@ -59,4 +63,4 @@ Add a row to [ADOPTERS.md](ADOPTERS.md) linking to your `.well-known/aaif-confor
 
 ## Conformance changes between versions
 
-A platform's report names the `aaif_versions` it supports. Because every schema change follows SemVer, a MINOR bump never invalidates an existing conformant document; re-certification is only needed to *claim* new MINOR features.
+A platform's report names the `adef_versions` it supports (`aaif_versions` up to 3.4, still accepted). Because every schema change follows SemVer, a MINOR bump never invalidates an existing conformant document; re-certification is only needed to *claim* new MINOR features.

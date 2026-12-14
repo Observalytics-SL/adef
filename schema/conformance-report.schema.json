@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemacommons.org/SC-006/conformance-report.schema.json",
-  "title": "AAIF Conformance Self-Certification Report",
-  "description": "A machine-readable, self-published statement of a platform's AAIF (SC-006) conformance. Published at /.well-known/aaif-conformance.json. Lets orchestrators, CI pipelines, and the adopter registry verify a platform's claimed conformance level and supported registries before dispatching agents. See SPECIFICATION §Y and CONFORMANCE.md. Self-certification is honour-based but machine-checkable: the claim references a public test-suite result.",
+  "title": "ADEF Conformance Self-Certification Report",
+  "description": "A machine-readable, self-published statement of a platform's ADEF (SC-006) conformance. Published at /.well-known/adef-conformance.json. Lets orchestrators, CI pipelines, and the adopter registry verify a platform's claimed conformance level and supported registries before dispatching agents. See SPECIFICATION §Y and CONFORMANCE.md. Self-certification is honour-based but machine-checkable: the claim references a public test-suite result.",
   "x-sc-standard": "SC-006",
-  "x-sc-version": "3.4.0",
+  "x-sc-version": "3.5.0",
   "type": "object",
   "additionalProperties": false,
   "patternProperties": { "^x-": { "description": "Reserved extension namespace (§W)." } },
@@ -15,15 +15,26 @@
     "report": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["generated_at", "aaif_versions"],
+      "required": ["generated_at"],
+      "anyOf": [
+        { "required": ["adef_versions"] },
+        { "required": ["aaif_versions"] }
+      ],
       "properties": {
         "generated_at": { "type": "string", "format": "date-time", "description": "When this report was produced (ISO 8601 UTC)." },
         "expires_at": { "type": "string", "format": "date-time", "description": "Optional expiry; consumers SHOULD re-fetch after this." },
+        "adef_versions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+          "description": "ADEF (SC-006) schema versions this platform supports, including versions published under the former name AAIF."
+        },
         "aaif_versions": {
           "type": "array",
           "minItems": 1,
           "items": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-          "description": "AAIF schema versions this platform supports."
+          "deprecated": true,
+          "description": "DEPRECATED alias of adef_versions, from before the standard was renamed (SPECIFICATION §AB). Accepted throughout 3.x, removed in 4.0. If both are present they MUST be equal."
         },
         "report_url": { "type": "string", "format": "uri", "description": "Canonical URL of this report (typically the .well-known path)." }
       }
@@ -36,7 +47,7 @@
         "name": { "type": "string" },
         "version": { "type": "string" },
         "vendor": { "type": "string" },
-        "manifest_url": { "type": "string", "format": "uri", "description": "URL of the platform's AAIF Platform Manifest (§U)." },
+        "manifest_url": { "type": "string", "format": "uri", "description": "URL of the platform's ADEF Platform Manifest (§U)." },
         "homepage": { "type": "string", "format": "uri" }
       }
     },
@@ -57,7 +68,7 @@
           "direction": {
             "type": "string",
             "enum": ["producer", "consumer", "both"],
-            "description": "'producer': exports conformant AAIF; 'consumer': imports and honours it; 'both'."
+            "description": "'producer': exports conformant ADEF; 'consumer': imports and honours it; 'both'."
           },
           "test_suite": {
             "type": "object",
@@ -80,7 +91,7 @@
               "required": ["framework", "lossless_fields"],
               "properties": {
                 "framework": { "type": "string", "description": "e.g. 'openai_assistant', 'langgraph', 'crewai'." },
-                "lossless_fields": { "type": "array", "items": { "type": "string" }, "description": "AAIF field paths preserved through framework→AAIF→framework." },
+                "lossless_fields": { "type": "array", "items": { "type": "string" }, "description": "ADEF field paths preserved through framework→ADEF→framework." },
                 "lossy_fields": { "type": "array", "items": { "type": "string" } }
               }
             }

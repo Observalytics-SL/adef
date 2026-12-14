@@ -1,0 +1,32 @@
+{
+  "x-sc-schema": "outcome-verification.schema.json",
+  "sc_standard": "SC-006",
+  "sc_version": "3.5.0",
+  "verification_id": "9a1b2c3d-0003-4000-8000-000000000003",
+  "agent_id": "a1b2c3d4-0001-4000-8000-000000000001",
+  "agent_version": "1.3.0",
+  "agent_definition_digest": "sha256:1f9887a29addbed63bde9438082aa277bda984b4ba56d5eca533d1d3734e8b5b",
+  "run_id": "e8f9a0b1-5678-4000-8000-000000000002",
+  "run_started_at": "2026-12-07T09:00:00Z",
+  "run_ended_at": "2026-12-07T09:03:10Z",
+  "trace_context": {
+    "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  },
+  "contract_id": "invoices-settled-or-answered",
+  "verifier": {
+    "type": "human",
+    "id": "role:finance-manager"
+  },
+  "verdict": "unable_to_confirm",
+  "reason": "outside_verification_window",
+  "reason_detail": "Checked one day after the run; the customers have 14 days to pay or reply. A later check will supersede this record.",
+  "verified_at": "2026-12-08T10:15:00Z",
+  "evidence": [
+    {
+      "source": "accounting-ledger",
+      "source_type": "target_system",
+      "observed_at": "2026-12-08T10:12:00Z",
+      "description": "One of three invoices paid, two still open."
+    }
+  ]
+}

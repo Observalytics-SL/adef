@@ -1,6 +1,8 @@
-# SC-006 · AAIF — Autonomous Agent Interchange Format — Specification
+# SC-006 · ADEF — Agent Definition and Exchange Format — Specification
 
-- **Standard:** SC-006 · **Acronym:** AAIF · **Version:** 3.4.0 (Draft) · **License:** CC BY 4.0
+- **Standard:** SC-006 · **Acronym:** ADEF · **Version:** 3.5.0 (Draft) · **License:** CC BY 4.0
+- **Formerly:** AAIF, Autonomous Agent Interchange Format (up to 3.4.0). The standard number, schema `$id`s and vocabulary URIs are unchanged, and every valid 3.4 document is valid under 3.5. See §AB.
+- **Not affiliated:** ADEF, formerly AAIF, is unrelated to the Agentic AI Foundation, the Linux Foundation project that uses the acronym AAIF.
 
 ---
 
@@ -10,14 +12,15 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 
 | Term | Definition |
 |------|------------|
-| **AAIF document** | A JSON (or CBOR, §T) instance conforming to one of the three schemas: agent definition, Agent State, or platform manifest. |
+| **ADEF document** | A JSON (or CBOR, §T) instance conforming to one of the five schemas: agent definition, Agent State (§Q), platform manifest (§U), conformance report (§Y), or outcome verification record (§AA). |
 | **Agent definition** | The primary document type (`agent.schema.json`): the portable declaration of one agent. |
-| **Producer** | Software that emits AAIF documents (an exporter). |
-| **Consumer / runtime** | Software that imports an AAIF document and executes or enforces it. |
+| **Producer** | Software that emits ADEF documents (an exporter). |
+| **Consumer / runtime** | Software that imports an ADEF document and executes or enforces it. |
 | **Conformance level** | One of the cumulative levels in §M that a Producer or Consumer claims. |
 | **Condition** | The structured-or-string routing/gating type defined in §V. |
 | **Registry** | A community-maintained list of allowed identifiers for an open extension point (§X). |
 | **Capability** | A dot-namespaced runtime feature string an agent may require and a platform may advertise (§R). |
+| **Outcome contract** | A result declared before a run, with the source and method used to check it afterwards (§AA). |
 
 This document is normative. Examples, tables marked *informative*, and the appendices on prior art (§N) are non-normative.
 
@@ -25,7 +28,7 @@ This document is normative. Examples, tables marked *informative*, and the appen
 
 ## A. Purpose & scope
 
-AAIF defines a portable AI agent so a definition created in one runtime can be imported and executed in another. It standardizes the *declaration* of an agent — identity, goal, LLM preferences, tool catalogue, memory configuration, multi-agent topology, runtime policy, telemetry, evaluation, and compliance — not the execution loop itself.
+ADEF defines a portable AI agent so a definition created in one runtime can be imported and executed in another. It standardizes the *declaration* of an agent — identity, goal, LLM preferences, tool catalogue, memory configuration, multi-agent topology, runtime policy, telemetry, evaluation, and compliance — not the execution loop itself.
 
 **In scope:** name, goal, instructions, model preferences and fallbacks, provider routing, context (RAG sources), tools (function/MCP/HTTP/OpenAPI + auth), memory (scopes + backends), orchestration topology (orchestrator/worker/pipeline/swarm), runtime config, telemetry, evaluation, compliance, and provenance.
 
@@ -39,7 +42,7 @@ AAIF defines a portable AI agent so a definition created in one runtime can be i
 2. **Provider-agnostic routing** — `model.fallbacks[]` and `model.routing_strategy` express intent across any LLM provider without hard-coding one.
 3. **Tool-protocol agnostic** — supports `function`, `mcp`, `http`, `openapi` in a unified tool object.
 4. **Safety is first-class** — `constraints[]` and `compliance` are normative; runtimes MUST enforce them.
-5. **Composable** — `context[].schema_ref` can point at other Schema Commons standards; `orchestration.subagents[]` links to other AAIF definitions.
+5. **Composable** — `context[].schema_ref` can point at other Schema Commons standards; `orchestration.subagents[]` links to other ADEF definitions.
 6. **Verifiable** — `provenance.signature` allows receivers to cryptographically verify an agent's origin.
 7. **Observable by default** — `telemetry` and `evaluation` blocks are first-class, not afterthoughts.
 
@@ -72,6 +75,7 @@ AgentDefinition (root)
     ├── tools[]                 ← function/mcp/http/openapi + auth + rate_limit
     ├── memory[]                ← scopes + backends (redis/vector/postgres/…)
     ├── constraints[]           ← hard guardrails (MUST honour)
+    ├── outcome_contracts[]     ← intended results + how to check them (§AA)
     ├── io                      ← input/output schemas + streaming + mode
     ├── events                  ← triggers + lifecycle hooks
     ├── runtime                 ← timeout, retries, concurrency, queue
@@ -90,7 +94,7 @@ AgentDefinition (root)
 | Field | Type | Req | Description |
 |-------|------|-----|-------------|
 | `sc_standard` | `"SC-006"` | ✓ | Standard identifier literal. |
-| `sc_version` | string (semver) | | AAIF schema version. Default `"3.4.0"`. |
+| `sc_version` | string (semver) | | ADEF schema version. Default `"3.5.0"`. |
 | `agent_id` | string (uuid) | | Stable UUID assigned at creation. Preserved on import/export. |
 | `status` | enum | | `draft` / `active` / `deprecated`. |
 | `tags` | string[] | | Labels for routing, search, filtering. |
@@ -114,7 +118,7 @@ AgentDefinition (root)
 | `provider` | enum | `openai` / `anthropic` / `google` / `vertex_ai` / `mistral` / `cohere` / `groq` / `ollama` / `azure_openai` / `bedrock` / `huggingface` / `together` / `fireworks` / `deepseek` / `xai` / `openrouter` / `custom`. Use `custom` for any provider/gateway not enumerated (GitHub Copilot, Cline-routed endpoints, self-hosted gateways) — see §F. |
 | `provider_id` | string | **Required when `provider = "custom"`.** Stable identifier for the actual provider or gateway (e.g. `"copilot"`, `"openrouter"`, `"cline"`, `"litellm"`, `"vllm"`). Lets a runtime route deterministically without a dedicated enum value. |
 | `base_url` | string (uri) | Optional API base URL for self-hosted or gateway providers (typically OpenAI-compatible). Used with `custom`, `ollama`, or `openrouter`. |
-| `preferred` | string | Model ID in provider notation (e.g. `"gpt-4o"`, `"claude-opus-4-5"`). |
+| `preferred` | string | Model ID in provider notation (e.g. `"gpt-5.6-sol"`, `"claude-opus-5-5"`). |
 | `fallbacks[]` | array | Ordered `{provider, model, max_cost_usd_per_1k_tokens}` fallback chain. |
 | `routing_strategy` | enum | `preferred_first` / `cost` / `latency` / `quality` / `round_robin`. |
 | `min_context_tokens` | integer | Minimum required context window. Runtime MUST NOT route below this. |
@@ -154,7 +158,7 @@ AgentDefinition (root)
 | `protocol` | enum | `function` / `mcp` / `http` / `openapi` |
 | `parameters_schema` | object | JSON Schema for inputs (OpenAI/Anthropic function-calling format). |
 | `output_schema` | object | JSON Schema for the tool's response. |
-| `endpoint` | string | URI / `mcp://<server>/<resource>`. |
+| `endpoint` | string | URL, or for `mcp` a URL or `mcp://<server-name>` reference (§G). |
 | `auth` | object | `{type, env_var, vault_ref, header, scopes, token_url}`. Secret in env var or vault, never inline. |
 | `auth.vault_ref` | object | **v2.1** — `{provider, path, key, version}`. Resolves the secret from an external vault (AWS Secrets Manager, HashiCorp Vault, Azure Key Vault, GCP Secret Manager, 1Password). Takes precedence over `env_var`. |
 | `cache_ttl_seconds` | integer | Cache successful responses. 0 = no cache. |
@@ -173,6 +177,19 @@ AgentDefinition (root)
 | `embedding_model` | string | For vector backends (e.g. `"text-embedding-3-small"`). |
 | `retrieval_strategy` | enum | `similarity` / `keyword` / `hybrid` / `recency` |
 | `top_k` | integer | Retrieved items per query. Default `5`. |
+
+### agent.outcome_contracts[]
+
+**v3.5** — Optional. Results the agent is meant to bring about, declared before any run. See §AA.
+
+| Field | Type | Req | Description |
+|-------|------|-----|-------------|
+| `id` | string | ✓ | Identifier, unique within the agent. |
+| `expected_outcome` | string | ✓ | The state of the world that should hold if the run achieved its purpose. |
+| `source` | string | ✓ | Name of the system, service or role to consult. |
+| `source_type` | enum | ✓ | `target_system` / `independent_monitor` / `third_party` / `human` |
+| `method` | string | ✓ | How the source is checked, precisely enough for someone else to repeat it. |
+| `window` | object | | `{opens_after_seconds, closes_after_seconds}`, counted from the end of the run. |
 
 ### agent.io
 
@@ -251,7 +268,7 @@ AgentDefinition (root)
 
 ## E. Multi-agent topology patterns
 
-AAIF supports four topology patterns that cover the majority of multi-agent LLM architectures:
+ADEF supports four topology patterns that cover the majority of multi-agent LLM architectures:
 
 ### 1. Sequential pipeline
 Each agent's output is the next agent's input. Declare via `orchestration.pipeline[]`.
@@ -297,7 +314,7 @@ These patterns compose. A pipeline step can itself be a swarm. A swarm worker ca
 
 ## F. LLM provider integration
 
-A multi-agent platform integrating AAIF SHOULD implement provider routing as follows:
+A multi-agent platform integrating ADEF SHOULD implement provider routing as follows:
 
 1. **Parse `model.provider` + `model.preferred`** as the primary route.
 2. **If unavailable or rate-limited**, walk `model.fallbacks[]` in order.
@@ -313,20 +330,22 @@ A multi-agent platform integrating AAIF SHOULD implement provider routing as fol
 
 ### Supported provider IDs and example model IDs
 
+Model names in this document and in `examples/` are illustrative. Providers retire models regularly, so a definition that names one SHOULD also declare `model.fallbacks[]`, and implementers should check the provider's current list.
+
 | `provider` | Example `preferred` values |
 |------------|---------------------------|
-| `openai` | `gpt-4o`, `gpt-4o-mini`, `o1`, `o3-mini` |
-| `anthropic` | `claude-opus-4-5`, `claude-sonnet-4-5`, `claude-haiku-3-5` |
+| `openai` | `gpt-5.6-sol`, `gpt-6-luna` |
+| `anthropic` | `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
 | `google` | `gemini-2.5-pro`, `gemini-2.5-flash` |
 | `mistral` | `mistral-large-latest`, `mistral-small-latest` |
 | `groq` | `llama-3.3-70b-versatile`, `mixtral-8x7b-32768` |
 | `ollama` | `llama3.2`, `qwen2.5`, `phi4` |
-| `azure_openai` | `gpt-4o` (deployment name) |
+| `azure_openai` | `gpt-5.6-sol` (deployment name) |
 | `bedrock` | `amazon.nova-pro-v1:0`, `meta.llama3-70b-instruct-v1:0` |
 | `deepseek` | `deepseek-chat`, `deepseek-reasoner` |
 | `xai` | `grok-3`, `grok-3-mini` |
-| `openrouter` | `anthropic/claude-opus-4-5`, `openai/gpt-4o`, `meta-llama/llama-3.3-70b` |
-| `vertex_ai` | `gemini-2.5-pro`, `publishers/anthropic/models/claude-opus-4-5` |
+| `openrouter` | `anthropic/claude-opus-5-5`, `openai/gpt-5.6-sol`, `meta-llama/llama-3.3-70b` |
+| `vertex_ai` | `gemini-2.5-pro`, `publishers/anthropic/models/claude-opus-5-5` |
 
 ### Providers outside the enum
 
@@ -337,7 +356,7 @@ The enum is a convenience list, not a closed set. For any provider, aggregator, 
   "provider": "custom",
   "provider_id": "copilot",
   "base_url": "https://api.githubcopilot.com",
-  "preferred": "gpt-4o",
+  "preferred": "gpt-5.6-sol",
   "params": { "extended": { "...": "provider-specific params" } }
 }
 ```
@@ -352,7 +371,12 @@ The enum is a convenience list, not a closed set. For any provider, aggregator, 
 The tool is a function available in the agent's runtime. `parameters_schema` is forwarded as-is to the model's function-calling API (OpenAI, Anthropic, or Gemini tool_config format). No `endpoint` needed.
 
 ### `mcp` — Model Context Protocol
-`endpoint` uses the form `mcp://<server-name>/<capability>` or a full WebSocket/stdio URI. The runtime connects to the MCP server and exposes its tools to the LLM. AAIF tool definitions act as a manifest; the MCP server provides the implementation.
+`endpoint` takes one of two forms:
+
+- **A URL** (`https://…`): the server's Streamable HTTP endpoint. Use this form when the definition must work on another platform.
+- **`mcp://<server-name>` or `mcp://<server-name>/<label>`**: a reference by name to a server that the importing platform has configured, for example one that runs locally over stdio. `mcp://` is an ADEF convention, not a scheme or transport defined by MCP. The runtime MUST resolve it through its own configuration, and MUST report a name it cannot resolve instead of guessing.
+
+The transports defined by MCP are stdio and Streamable HTTP; the older HTTP+SSE transport is deprecated, and MCP defines no WebSocket transport. Since revision 2026-07-28 MCP is stateless: there is no `initialize` handshake and no protocol-level session, and clients learn a server's versions and capabilities through `server/discover`. ADEF relies on none of these details. The tool definition acts as a manifest, the runtime's MCP client negotiates the protocol revision, and the MCP server provides the implementation.
 
 ### `http` — Raw REST
 `endpoint` is the full URL. The runtime constructs a request using `parameters_schema` as the request body schema and `auth` for credentials. Use `output_schema` to parse the response.
@@ -381,7 +405,7 @@ Set `retrieval_strategy: "hybrid"` with Weaviate or Qdrant for production RAG pi
 
 ## I. Runtime & deployment
 
-Runtimes consuming AAIF definitions MUST:
+Runtimes consuming ADEF definitions MUST:
 - Enforce `agent.constraints[]` by injecting them into the system prompt AND applying them as output filters.
 - Abort execution after `runtime.timeout_seconds` and return an error.
 - Respect `runtime.concurrency` — do not exceed this number of parallel instances.
@@ -399,25 +423,29 @@ Runtimes SHOULD:
 
 ## J. Telemetry & observability
 
-Every conforming runtime SHOULD emit the following OpenTelemetry signals per agent run. For span attribute *semantics* specifically, runtimes SHOULD follow the **OpenTelemetry GenAI semantic conventions** (`gen_ai.*` attributes, `invoke_agent`/`chat`/`execute_tool` span tree) — the emerging convention already emitted or instrumented by LangChain, CrewAI, AutoGen, and AG2, and consumed by Datadog, Honeycomb, and New Relic. **OpenInference** (Arize) is an acceptable alternative convention covering the same ground with a ten-span-kind model (LLM, EMBEDDING, RETRIEVER, RERANKER, TOOL, CHAIN, AGENT, GUARDRAIL, EVALUATOR, PROMPT). AAIF does not mandate one over the other and does not define its own audit/event vocabulary as a third alternative — see the Related Work discussion in §N for why, and for the pointer to the separate, out-of-scope event-taxonomy discussion.
+Every conforming runtime SHOULD emit the following OpenTelemetry signals per agent run. For span attribute *semantics* specifically, runtimes SHOULD follow the **OpenTelemetry GenAI semantic conventions** (`gen_ai.*` attributes, `invoke_agent`/`chat`/`execute_tool` span tree) — the emerging convention already emitted or instrumented by LangChain, CrewAI, AutoGen, and AG2, and consumed by Datadog, Honeycomb, and New Relic. **OpenInference** (Arize) is an acceptable alternative convention covering the same ground with a ten-span-kind model (LLM, EMBEDDING, RETRIEVER, RERANKER, TOOL, CHAIN, AGENT, GUARDRAIL, EVALUATOR, PROMPT). ADEF does not mandate one over the other and does not define its own audit/event vocabulary as a third alternative — see §N.
 
 **Spans:**
-- `aaif.agent.run` (root) — attributes: `agent.id`, `agent.name`, `agent.version`, `model.provider`, `model.name`
-- `aaif.agent.tool_call` (child) — attributes: `tool.name`, `tool.protocol`, `tool.endpoint`
-- `aaif.agent.llm_call` (child) — attributes: `llm.model`, `llm.provider`, `llm.input_tokens`, `llm.output_tokens`
-- `aaif.agent.memory_read` / `aaif.agent.memory_write` — attributes: `memory.scope`, `memory.backend`
-- `aaif.agent.handoff` — attributes: `target_agent.id`, `pass_context`
+- `adef.agent.run` (root) — attributes: `agent.id`, `agent.name`, `agent.version`, `model.provider`, `model.name`
+- `adef.agent.tool_call` (child) — attributes: `tool.name`, `tool.protocol`, `tool.endpoint`
+- `adef.agent.llm_call` (child) — attributes: `llm.model`, `llm.provider`, `llm.input_tokens`, `llm.output_tokens`
+- `adef.agent.memory_read` / `adef.agent.memory_write` — attributes: `memory.scope`, `memory.backend`
+- `adef.agent.handoff` — attributes: `target_agent.id`, `pass_context`
+
+Up to 3.4 these names started with `aaif.agent.` and `aaif_agent_`; see §AB for the transition.
 
 **Metrics:**
-- `aaif_agent_run_duration_ms` (histogram)
-- `aaif_agent_run_total` (counter, labels: `status=success|error|timeout`)
-- `aaif_agent_llm_tokens_total` (counter, labels: `provider`, `model`, `type=input|output`)
-- `aaif_agent_tool_calls_total` (counter, labels: `tool_name`, `status`)
-- `aaif_agent_cost_usd_total` (counter, labels: `provider`, `model`)
+- `adef_agent_run_duration_ms` (histogram)
+- `adef_agent_run_total` (counter, labels: `status=success|error|timeout`)
+- `adef_agent_llm_tokens_total` (counter, labels: `provider`, `model`, `type=input|output`)
+- `adef_agent_tool_calls_total` (counter, labels: `tool_name`, `status`)
+- `adef_agent_cost_usd_total` (counter, labels: `provider`, `model`)
 
 ---
 
 ## K. Evaluation & quality
+
+Evaluation scores the agent's output. It does not show that the intended result occurred outside the agent; that is the subject of outcome verification (§AA).
 
 ### LLM-as-judge
 Set `evaluation.judge_model` to a model ≥ quality of the agent model. The runtime runs each `test_cases[]` item, compares the agent output against `expected_output` using the `criteria` rubric, and produces a score. The run fails CI if any `metrics[].threshold` is not met.
@@ -437,13 +465,14 @@ Set `evaluation.judge_model` to a model ≥ quality of the agent model. The runt
 ## L. Security & compliance
 
 - Receivers MUST treat imported `tools[].endpoint` as untrusted — apply capability gating before activation.
-- Secrets MUST be stored in environment variables. The `auth.env_var` field names the variable; the value MUST NOT appear in the AAIF document.
+- Secrets MUST be stored in environment variables. The `auth.env_var` field names the variable; the value MUST NOT appear in the ADEF document.
 - `constraints[]` MUST be enforced. Dropping a constraint is a conformance violation.
 - Memory items may contain PII — runtimes MUST honour `scope` and apply `compliance.pii_handling`.
 - Be alert to **prompt injection** in `context[type=url]` values fetched at runtime. Strip or sandbox untrusted content.
 - `compliance.data_residency` MUST be respected — route only to providers with data centres in the declared region.
 - `compliance.audit_log = true` requires an append-only, tamper-evident log of all invocations.
 - `provenance.signature` should be verified before executing an agent from an untrusted source.
+- A run that the agent reports as successful is not evidence that its outcome occurred. Use outcome verification (§AA) where that difference matters.
 
 ---
 
@@ -461,28 +490,52 @@ Set `evaluation.judge_model` to a model ≥ quality of the agent model. The runt
 
 ### Conformance scope guidance
 
-The levels are cumulative but **you do not need to climb to the top**. The bulk of AAIF's value — portable definitions, provider routing, tool/memory/orchestration interchange — is delivered at **Portable** through **Enterprise**. These levels are fully expressible in the static `agent.schema.json` and are the **recommended primary target** for a first implementation or reference runtime.
+The levels are cumulative but **you do not need to climb to the top**. The bulk of ADEF's value — portable definitions, provider routing, tool/memory/orchestration interchange — is delivered at **Portable** through **Enterprise**. These levels are fully expressible in the static `agent.schema.json` and are the **recommended primary target** for a first implementation or reference runtime.
 
 **Stateful** is a deliberately separate, *advanced* tier. It pulls in the v3 live-state surface — Agent State checkpoints (§Q), the cross-platform migration protocol, and the NDJSON streaming-handoff wire format (§S). That surface is large and stateful, with its own security obligations (signed migration tokens, checksums, session-scope isolation). A runtime SHOULD reach Enterprise conformance first and adopt Stateful only when live pause/resume or cross-runtime migration is an actual requirement. Claiming Enterprise conformance is meaningful on its own; Stateful is not a prerequisite for it.
+
+**Outcome verification** (§AA) is optional and not part of any level. A platform MAY support it at every level.
 
 ---
 
 ## N. Related Work & Mapping to Prior Art
 
-Before drafting this section, we looked specifically for an existing standard that does what AAIF does: define a portable, vendor-neutral *document* that an agent author writes once and any conforming runtime can import and execute. We did not find one. The frameworks in the table below (LangGraph, CrewAI, AutoGen, MemGPT, etc.) each have their own internal agent representation, and MCP and A2A each standardise an adjacent slice (tool invocation, agent discovery) — but none of them defines the full, importable agent record AAIF does. That absence is the gap AAIF fills, and it is worth stating plainly rather than either overselling AAIF as solving more than it does or inventing false modesty about competitors that do not exist.
+*This section is informative. Status of the cited work as checked on 2026-12-14.*
 
-Two adjacent efforts are close enough to the v3 Agent State surface (§Q) and the telemetry block (§J) that they deserve explicit acknowledgment, both to show real prior-art diligence and to draw a clear boundary so AAIF is not mistaken for either.
+### Portable agent definitions
 
-**draft-gaikwad-aps-profile-00** ("Agent Persistent State Profile", APS) is an active IETF individual draft addressing a real but different layer: a *storage service class* (an "AgentPersistentState" usage class with a versioned "PersistentStateLineOfService" schema) that lets a storage backend advertise itself to host agent state, with non-normative bindings to the SNIA Swordfish/Redfish storage-management standards, crash consistency, cryptographic erasure tied to identity, vector-index workloads, and Kubernetes/CSI integration. APS is about how a *volume* exposes itself as suitable for agent state; AAIF's `agent-state.schema.json` (§Q) is about what the *portable document* captured from a running agent looks like — conversation history, memory snapshot, pipeline position, pending tool calls, subagent states — for pause/resume/migration between runtimes. The two are complementary layers, not competing formats: an AAIF Agent State document is exactly the kind of payload that could be persisted on an APS-class volume. AAIF takes no position on, and does not depend on, the storage layer beneath a checkpoint.
+ADEF is one of several formats for describing an agent independently of the runtime that executes it. Versions 2 and 3 of this document stated that no such standard had been found. That was wrong: at least the first four efforts below were public before SC-006 was first published in June 2026.
 
-For telemetry, AAIF's `agent.telemetry` block (§J) intentionally does not define its own span or event semantics. Two real, overlapping conventions already exist for this: the **OpenTelemetry GenAI semantic conventions** (`gen_ai.*` span attributes, an `invoke_agent` → `chat`/`execute_tool` span tree; experimental as of March 2026 but already emitted or instrumented by LangChain, CrewAI, AutoGen, AG2, and consumed natively by Datadog, Honeycomb, and New Relic), and **OpenInference** (Arize's OTel-based convention with ten span kinds: LLM, EMBEDDING, RETRIEVER, RERANKER, TOOL, CHAIN, AGENT, GUARDRAIL, EVALUATOR, PROMPT). AAIF defers to whichever of these the runtime already speaks rather than reinventing span semantics a third time — see §J. Separately, MCP's own published roadmap (modelcontextprotocol.io/development/roadmap, March 2026) lists "audit trails and observability" — end-to-end visibility into what a client requested and what a server did, in a form enterprises can feed into existing logging and compliance pipelines — as an acknowledged, currently unsolved "Enterprise Readiness" gap. That is honest evidence that the ecosystem has more than one unsolved fragmentation problem; it is evidence for the *existence* of fragmentation, not for AAIF's specific claim about portable agent definitions, and it should not be cited as if it were the latter.
+| Effort | First public | What it is | Compared with ADEF |
+|--------|--------------|------------|--------------------|
+| **[Open Agent Specification](https://github.com/oracle/agent-spec)** (Oracle) | October 2025 | Framework-agnostic declarative language in JSON/YAML for agents and flows, with SDKs, runtime adapters (LangGraph, AutoGen, CrewAI), tracing and evaluation extensions. Actively developed. | The closest to ADEF, and ahead of it in adapters and tooling. It models executable flows in more detail. We did not find conformance levels, data-residency or compliance declarations, or a checkpoint document in its 26.3.1 language specification. |
+| **[Agent Definition Language](https://datatracker.ietf.org/doc/draft-nederveld-adl/)** (ADL) | February 2026 | Individual Internet-Draft, JSON: identity, model, tools, permissions, data classification, lifecycle, profiles. Expired in September 2026. | Richer permissions and data classification. We did not find multi-agent topology, memory configuration or provider fallback routing in it. |
+| **[AgentSchema](https://microsoft.github.io/AgentSchema/)** (Microsoft) | November 2025 | YAML definitions of prompt agents, workflows and container agents, used between Copilot Studio and Foundry. | Comparable declarative core, aimed at Microsoft's platforms. |
+| **[Agent File](https://github.com/letta-ai/agent-file)** `.af` (Letta) | March 2025 | Serialised stateful agent: prompts, memory blocks, tools and message history in one file. | Covers both definition and state. ADEF separates the two (`agent.schema.json`, `agent-state.schema.json`). |
+| **[BRICK](https://datatracker.ietf.org/doc/draft-sharaf-brick-agent-definition/)** | October 2026 | Individual Internet-Draft, JSON: identity, goals, capabilities, instruction and skill references, MCP dependencies, projection to A2A Agent Cards. | Deliberately prescribes no model or deployment. ADEF declares model preferences, fallbacks and runtime policy. |
 
-Agent observability and audit-event vocabularies are deliberately **out of scope** for AAIF — it is not trying to be a third competing telemetry-semantics standard, and a separate, withdrawn effort to define one within this same project surfaced a direct naming collision with OWASP's own "Agent Observability Standard" work. See [`../external-contributions/owasp-aos-event-vocabulary/`](../external-contributions/owasp-aos-event-vocabulary/) for that fuller discussion. AAIF's `telemetry` block stays minimal by design: turn tracing on, point it at an endpoint, and let the runtime's existing OTel GenAI semconv or OpenInference instrumentation own the span shape.
+What ADEF adds is the combination in one versioned set of schemas: definition, multi-agent topology, provider routing, compliance declarations, checkpointing, capability negotiation, self-certified conformance levels and outcome contracts. Most of these elements also exist elsewhere, and this document makes no claim that any of them is unique. There is no converter yet between ADEF and the formats above.
 
-| AAIF field | Maps to |
+### Agent state and persistence
+
+**draft-gaikwad-aps-profile** ("Agent Persistent State Profile", APS) is an active individual Internet-Draft that defines a *storage service class* with which a storage system can present itself as suitable for durable agent state: retention and cryptographic erasure per identity, crash consistency, vector-index workloads, Kubernetes/CSI integration, and bindings to Swordfish and Redfish. ADEF's `agent-state.schema.json` (§Q) defines what the portable *document* captured from a running agent looks like. The two are complementary: an Agent State document can be stored on an APS-class volume, and ADEF does not depend on the storage layer beneath a checkpoint.
+
+### Telemetry
+
+The `agent.telemetry` block (§J) defines no span or event semantics of its own. Two conventions already exist: the **OpenTelemetry GenAI semantic conventions** and **OpenInference**. ADEF defers to whichever of these the runtime already speaks. Agent observability and audit-event vocabularies are **out of scope**.
+
+### Execution receipts and outcome verification
+
+Several individual Internet-Drafts define signed records of what an agent did or was allowed to do, among them **draft-zambo-aer1**, **draft-noa-scitt-ai-agent-receipt**, **draft-emirdag-scitt-ai-agent-execution** and **draft-xkumakichi-xaip-receipts**. They are concerned with the action and the integrity of its record. §AA is concerned with the next question, whether the intended result then occurred. The first two state explicitly that their receipts do not establish that. The approaches combine well: a receipt can be referenced from an outcome record as evidence, with `source_type: "agent_output"` if the executing agent produced it.
+
+Two drafts address outcomes themselves. **draft-schrock-ep-outcome-binding** (July 2026, Experimental) binds signed predicted effects and independent observations to an authorization, and also keeps an indeterminate result apart from a divergent one. It is the closest work to §AA. The difference is the anchor and the weight: there, a cryptographic authorization protocol; here, a contract inside the agent definition and a plain JSON record whose signature is optional. **draft-abak-agent-control-delivery-evidence** sets evidence requirements for agent control delivery and outcome reconciliation.
+
+### Field mapping
+
+| ADEF field | Maps to |
 |------------|---------|
 | `tools[].parameters_schema` | OpenAI / Anthropic / Gemini function-calling JSON Schema |
-| `tools[].protocol = "mcp"` | Model Context Protocol (Anthropic, 2024) |
+| `tools[].protocol = "mcp"` | Model Context Protocol |
 | `instructions` | System prompt / `AGENTS.md` / `CLAUDE.md` |
 | `context[]` | RAG sources / attached files / knowledge base |
 | `model.fallbacks[]` | LiteLLM router fallbacks / LangChain model fallbacks |
@@ -494,7 +547,8 @@ Agent observability and audit-event vocabularies are deliberately **out of scope
 | `compliance.human_in_the_loop` | LangGraph `interrupt()` / HITL approval nodes |
 | `telemetry.otlp_endpoint` | OpenTelemetry / LangSmith / Langfuse / Arize Phoenix |
 | `provenance.signature` | W3C PROV / DIF VC (future) |
-| `agent-state.schema.json` | draft-gaikwad-aps-profile-00 (storage layer, complementary — not a competing document format) |
+| `agent-state.schema.json` | draft-gaikwad-aps-profile (storage layer, complementary) |
+| `outcome-verification.schema.json` | draft-schrock-ep-outcome-binding (comparable aim, bound to an authorization) |
 
 ---
 
@@ -509,41 +563,42 @@ Agent observability and audit-event vocabularies are deliberately **out of scope
 | 3.1.0 | 2026-06 | `platform-manifest.schema.json` — capability advertisement and negotiation (§U); CBOR binary encoding (§T). |
 | 3.2.0 | 2026-06 | Structured **Condition** type (§V) for `when`/`handoff.condition`/`filter`/`hitl.trigger` — deterministic `jsonpath`/`jmespath`/`cel`/`jsonlogic`/`always`/`never` expressions, with bare strings demoted to advisory hints. Provider extensibility: `openrouter` + `vertex_ai` enum values, plus `model.provider_id` and `model.base_url` to make `provider: "custom"` deterministically routable. All backward-compatible (string conditions still validate). |
 | 3.3.0 | 2026-06 | Reserved extension namespace (§W): `x-*` keys and `_comment` at document root of all three schemas. |
-| 3.4.0 | 2026-06 | Community **extension registries** (§X) with IANA-style registration policies; **conformance self-certification** program (§Y) + `conformance-report.schema.json`; bidirectional OpenAI Assistants converter with round-trip proof; RFC 2119 terminology + §Z references. Backward-compatible. |
+| 3.4.0 | 2026-06 | Community **extension registries** (§X) with IANA-style registration policies; **conformance self-certification** program (§Y) + `conformance-report.schema.json`; bidirectional OpenAI Assistants converter; RFC 2119 terminology + §Z references. Backward-compatible. |
+| 3.5.0 | Unreleased | Renamed from AAIF to **ADEF**, with the old names as deprecated aliases (§AB). **Outcome verification** (§AA): `agent.outcome_contracts[]` and `outcome-verification.schema.json`. Corrected prior art (§N) and MCP guidance (§G); the OpenAI Assistants converter is now legacy. Backward-compatible. |
 
 ---
 
 ## P. FAQ
 
 **Does this replace MCP?**
-No — MCP is a tool invocation protocol. AAIF packages a complete agent definition and *references* MCP as one of four tool protocols.
+No — MCP is a tool invocation protocol. ADEF packages a complete agent definition and *references* MCP as one of four tool protocols.
 
 **Does this replace LangGraph / CrewAI / AutoGen?**
-No — those are execution runtimes. AAIF is the portable definition format. Think of it as the "agent Dockerfile" that any runtime can build from.
+No — those are execution runtimes. ADEF is the portable definition format. Think of it as the "agent Dockerfile" that any runtime can build from.
 
 **Can two platforms exchange live running state?**
 Yes, from v3. Export an Agent State document using `agent-state.schema.json`. It captures conversation history, memory snapshot, pipeline position, pending tool calls, and subagent states. The receiving platform imports the document and resumes execution. See §Q for the full protocol.
 
 **How does provider routing work in practice?**
-The executing platform implements a routing layer that reads `model.provider`, `model.preferred`, `model.fallbacks[]`, and `model.routing_strategy`. It selects a model, calls the appropriate provider SDK, and returns a unified response. LiteLLM is the reference implementation for this pattern.
+The executing platform implements a routing layer that reads `model.provider`, `model.preferred`, `model.fallbacks[]`, and `model.routing_strategy`. It selects a model, calls the appropriate provider SDK, and returns a unified response. LiteLLM is a widely used implementation of this pattern.
 
 **What happens when a constraint conflicts with a tool output?**
 The runtime's constraint enforcement layer intercepts the output before it reaches the user and either rewrites it, redacts it, or raises an error, depending on `compliance.safety_level`.
 
-**Are AAIF agent IDs stable?**
+**Are ADEF agent IDs stable?**
 Yes. `agent_id` is assigned once at creation and MUST NOT change on import/export. Platforms should use it as the canonical deduplication key.
 
 **What if the receiving platform does not support a required capability?**
 The platform MUST either refuse to import the agent with a descriptive error listing the unsupported capabilities, or import with a prominent warning and disable the dependent features. Silent capability stripping is a conformance violation.
 
 **How do vault secrets work?**
-Declare `auth.vault_ref` with the vault provider, path, and optional key. The runtime resolves the secret at execution time using its own configured vault credentials. The secret value MUST NOT appear in the AAIF document. Both `env_var` and `vault_ref` may be declared; `vault_ref` takes precedence.
+Declare `auth.vault_ref` with the vault provider, path, and optional key. The runtime resolves the secret at execution time using its own configured vault credentials. The secret value MUST NOT appear in the ADEF document. Both `env_var` and `vault_ref` may be declared; `vault_ref` takes precedence.
 
 ---
 
 ## Q. Agent State & Checkpointing
 
-AAIF v3 introduces a companion schema — `agent-state.schema.json` — for capturing, serialising, and restoring the complete execution state of a running agent. This enables three use cases:
+ADEF v3 introduces a companion schema — `agent-state.schema.json` — for capturing, serialising, and restoring the complete execution state of a running agent. This enables three use cases:
 
 1. **Pause and resume** — an operator pauses a running agent (e.g. for inspection or rate-limit cooldown), captures a checkpoint, and resumes it later on the same or a different platform.
 2. **Cross-platform live migration** — an agent running on LangGraph is exported mid-run and imported into CrewAI, which resumes execution at the exact pipeline step where the agent was paused.
@@ -643,13 +698,15 @@ Platforms SHOULD publish a machine-readable list of the capabilities they suppor
 
 ## S. Streaming Handoff Wire Format
 
-AAIF v3 defines a wire format for streaming state transfer during live handoffs. This is used when an agent must be handed off mid-generation — e.g. when a streaming response must continue without interruption on a new platform.
+ADEF v3 defines a wire format for streaming state transfer during live handoffs. This is used when an agent must be handed off mid-generation — e.g. when a streaming response must continue without interruption on a new platform.
 
 ### Media type
 
 ```
-Content-Type: application/x-aaif-handoff+ndjson
+Content-Type: application/x-adef-handoff+ndjson
 ```
+
+This type is not registered with IANA. Receivers MUST also accept the earlier name `application/x-aaif-handoff+ndjson` throughout 3.x (§AB).
 
 Each line is a newline-delimited JSON (NDJSON) object with a `type` discriminator field.
 
@@ -687,24 +744,24 @@ Each line is a newline-delimited JSON (NDJSON) object with a `type` discriminato
 
 ## T. Binary Encoding (CBOR)
 
-AAIF documents are canonically JSON. For bandwidth-constrained transports — embedded runtimes, IoT-adjacent edge deployments, high-throughput agent mesh bus — implementations MAY encode AAIF documents as **CBOR** (Concise Binary Object Representation, [RFC 8949](https://www.rfc-editor.org/rfc/rfc8949)).
+ADEF documents are canonically JSON. For bandwidth-constrained transports — embedded runtimes, IoT-adjacent edge deployments, high-throughput agent mesh bus — implementations MAY encode ADEF documents as **CBOR** (Concise Binary Object Representation, [RFC 8949](https://www.rfc-editor.org/rfc/rfc8949)).
 
 ### Rules
 
 1. **Logical structure is identical.** Field names, enum values, required/optional semantics, and all constraints in `agent.schema.json` and `agent-state.schema.json` apply without modification to CBOR-encoded documents.
 2. **No separate schema.** There is no `agent.cbor-schema`; validators round-trip to JSON before schema validation.
-3. **Media type.** CBOR-encoded AAIF documents use the media type `application/cbor` with a content-type parameter: `application/cbor; profile="https://schemacommons.org/SC-006/cbor"`.
-4. **Diagnostic notation.** When displaying or logging a CBOR-encoded AAIF document, use CBOR diagnostic notation (RFC 8949 §8) — human-readable but lossless.
+3. **Media type.** CBOR-encoded ADEF documents use the media type `application/cbor` with a content-type parameter: `application/cbor; profile="https://schemacommons.org/SC-006/cbor"`.
+4. **Diagnostic notation.** When displaying or logging a CBOR-encoded ADEF document, use CBOR diagnostic notation (RFC 8949 §8) — human-readable but lossless.
 5. **Integer key maps.** Implementations MUST NOT use integer keys (CBOR Major Type 0 map) as a compression scheme. Field names remain UTF-8 text strings so that JSON round-trips are lossless.
-6. **Interop requirement.** Any platform claiming AAIF conformance at **Portable** level or above that accepts CBOR-encoded agent definitions MUST also accept the equivalent JSON encoding and produce identical behaviour.
+6. **Interop requirement.** Any platform claiming ADEF conformance at **Portable** level or above that accepts CBOR-encoded agent definitions MUST also accept the equivalent JSON encoding and produce identical behaviour.
 
 ### Reference
 
-A conformance-tested Python converter is available via the `aaif` reference implementation:
+A conformance-tested Python converter is available via the `adef` reference implementation:
 
 ```python
 import cbor2, json
-from aaif import validate
+from adef import validate
 
 # JSON → CBOR
 with open("invoice-chaser.json") as f:
@@ -722,7 +779,7 @@ assert decoded == data
 
 ## U. Platform Manifest and Capability Advertisement
 
-A platform that accepts AAIF agent definitions SHOULD publish a **Platform Manifest** — a machine-readable document describing the platform's capabilities. The manifest allows orchestrators, CI/CD pipelines, and agent management systems to perform capability negotiation _before_ dispatching an agent to a runtime.
+A platform that accepts ADEF agent definitions SHOULD publish a **Platform Manifest** — a machine-readable document describing the platform's capabilities. The manifest allows orchestrators, CI/CD pipelines, and agent management systems to perform capability negotiation _before_ dispatching an agent to a runtime.
 
 ### Schema
 
@@ -731,7 +788,7 @@ Platform manifests validate against `schema/platform-manifest.schema.json` (intr
 | Section | Key fields |
 |---------|-----------|
 | Identity | `name`, `version`, `vendor`, `manifest_url` |
-| Conformance | `aaif_conformance_level`, `aaif_versions_supported` |
+| Conformance | `adef_conformance_level`, `adef_versions_supported` |
 | Tool capabilities | `capabilities.tool.*` — supported protocols and parallel calls |
 | Memory capabilities | `capabilities.memory.*` — which backends are available |
 | Model capabilities | `capabilities.model.providers[]`, `routing_strategies[]` |
@@ -739,11 +796,11 @@ Platform manifests validate against `schema/platform-manifest.schema.json` (intr
 | Auth / Vault | `capabilities.auth.vault.providers[]` — which vault providers the platform resolves |
 | State | `capabilities.state.checkpoint`, `live_migration`, `streaming_handoff` |
 | Compliance | `capabilities.compliance.data_residency_regions[]`, PII/HITL/audit support |
-| Intake endpoint | `platform.intake_endpoint` — URL to POST an AAIF definition for import |
+| Intake endpoint | `platform.intake_endpoint` — URL to POST an ADEF definition for import |
 
 ### Publication convention
 
-Platforms SHOULD publish the manifest at a well-known URL path: `/.well-known/aaif-manifest.json`. Alternatively, the manifest URL may be advertised in API documentation.
+Platforms SHOULD publish the manifest at a well-known URL path: `/.well-known/adef-manifest.json` (up to 3.4 `/.well-known/aaif-manifest.json`; see §AB). Alternatively, the manifest URL may be advertised in API documentation.
 
 ### Capability negotiation workflow
 
@@ -807,7 +864,7 @@ A conforming runtime SHOULD support at least `always`, `never`, and one of `json
 
 ## W. Extension keys & forward compatibility
 
-AAIF documents are validated strictly: every object uses `additionalProperties: false`, so an unrecognised key is a validation error. This catches typos and silent data loss. But strictness without an escape hatch blocks tools from attaching their own metadata and makes forward-compatibility brittle. AAIF therefore reserves an **extension namespace** at the document root of all three schemas (`agent`, `agent-state`, `platform-manifest`).
+ADEF documents are validated strictly: every object uses `additionalProperties: false`, so an unrecognised key is a validation error. This catches typos and silent data loss. But strictness without an escape hatch blocks tools from attaching their own metadata and makes forward-compatibility brittle. ADEF therefore reserves an **extension namespace** at the document root of all five schemas.
 
 ### Reserved keys
 
@@ -831,7 +888,7 @@ These are permitted at the **document root**. Finer-grained vendor data SHOULD i
 
 ## X. Extension Registries & Registration Policy
 
-AAIF has a handful of **open extension points** — places where the ecosystem keeps inventing new values: LLM providers, runtime capabilities, condition languages, vault providers, memory backends, tool protocols. If every new value required a new schema version, the standard would either ossify or fragment into vendor forks. AAIF instead borrows the mechanism that has kept IANA's IP, MIME, and HTTP registries stable and open for decades: the normative schema enumerates a *recommended* set, and a **community registry** holds the authoritative living list.
+ADEF has a handful of **open extension points** — places where the ecosystem keeps inventing new values: LLM providers, runtime capabilities, condition languages, vault providers, memory backends, tool protocols. If every new value required a new schema version, the standard would either ossify or fragment into vendor forks. ADEF instead borrows the mechanism that has kept IANA's IP, MIME, and HTTP registries stable and open for decades: the normative schema enumerates a *recommended* set, and a **community registry** holds the authoritative living list.
 
 ### The registries
 
@@ -871,7 +928,7 @@ Open a PR adding an entry to the relevant file (see [`registries/README.md`](reg
 
 ### IANA-style considerations (for formal publication)
 
-This section IS the "IANA Considerations" of AAIF. A future IETF Internet-Draft or W3C submission would point an external registry operator at these files. Until then the registries are operated by the Schema Commons Steering Council under the policies above.
+This section IS the "IANA Considerations" of ADEF. A future IETF Internet-Draft or W3C submission would point an external registry operator at these files. Until then the registries are operated by the Schema Commons Steering Council under the policies above.
 
 ---
 
@@ -883,22 +940,165 @@ Conformance is **per level** (§M) and is **self-certified**: there is no centra
 
 A platform claims a level L for a direction (`producer`, `consumer`, or `both`):
 
-- **Producer** at level L: every AAIF document the platform **exports** validates against `agent.schema.json` and satisfies the level-L predicates in §M.
+- **Producer** at level L: every ADEF document the platform **exports** validates against `agent.schema.json` and satisfies the level-L predicates in §M.
 - **Consumer** at level L: the platform **imports and honours** every construct required at level L — including the normative MUSTs for that level (e.g. a Consumer at *Portable* enforces `constraints[]`; at *Enterprise* it enforces `compliance` and audit logging; unsupported `required_capabilities[]` are handled per the agent's `safety_level`, §R).
 
 ### The public test suite
 
-The normative test corpus is [`tests/conformance/`](tests/conformance/): every file in `valid/` MUST validate, every file in `invalid/` MUST be rejected. Run it with:
+The normative test corpus is [`tests/conformance/`](tests/conformance/): every file in `valid/` MUST validate, every file in `invalid/` MUST be rejected. The suite enforces the `uuid` and `date-time` formats, which JSON Schema validators treat as annotations unless told otherwise. Run it with:
 
 ```bash
-python tools/test_conformance.py SC-006-agent-interchange-format
+python tools/test_conformance.py
 ```
 
-A platform SHOULD additionally pass round-trip interoperability for any framework it converts to/from (see `tools/test_roundtrip.py`).
+The files in `invalid-semantic/` pass JSON Schema but break a rule of §AA.5; they apply to platforms that support outcome verification.
+
+A platform SHOULD additionally pass round-trip tests for any framework it converts to and from.
 
 ### Self-certification report
 
-A platform publishes a **Conformance Report** validating against [`schema/conformance-report.schema.json`](schema/conformance-report.schema.json), at the well-known path `/.well-known/aaif-conformance.json`. The report states the claimed level, direction, AAIF versions, test-suite result, and supported registries/capabilities. Orchestrators and the [ADOPTERS.md](ADOPTERS.md) registry consume it. See `examples/conformance-report.json` and [CONFORMANCE.md](CONFORMANCE.md) for the full process.
+A platform publishes a **Conformance Report** validating against [`schema/conformance-report.schema.json`](schema/conformance-report.schema.json), at the well-known path `/.well-known/adef-conformance.json` (up to 3.4 `/.well-known/aaif-conformance.json`; see §AB). The report states the claimed level, direction, ADEF versions, test-suite result, and supported registries/capabilities. Orchestrators and the [ADOPTERS.md](ADOPTERS.md) registry consume it. See `examples/conformance-report.json` and [CONFORMANCE.md](CONFORMANCE.md) for the full process.
+
+---
+
+## AA. Outcome verification
+
+*Introduced in 3.5. Optional, and outside the conformance levels of §M.*
+
+### AA.1 Purpose
+
+A run can finish without errors while the result it was meant to bring about never happens: the mail API accepted the message, but the customer never received it. A trace (§J) shows what the agent did. An evaluation (§K) scores what the agent produced. Neither shows whether the intended result occurred.
+
+Outcome verification adds two things:
+
+1. **Outcome contracts**, which state before a run what should be true afterwards, and where and how that is checked.
+2. **Outcome verification records**, which state after a run what an independent check found.
+
+### AA.2 Declaring the outcome
+
+An outcome MUST be declared before the run starts, in one of two ways:
+
+- **In the agent definition**, as an entry in `agent.outcome_contracts[]` (§D). The record refers to it with `contract_id`. A change to a contract MUST come with a new `agent.version`, and definitions that declare contracts SHOULD declare a version.
+- **For one run only**, as `run_contract` inside the record, when the expected result is not known at the time the agent is defined. It has the same fields, with `declared_at` in place of `id`.
+
+```json
+"outcome_contracts": [
+  {
+    "id": "reminders-accepted",
+    "expected_outcome": "For every overdue invoice in scope, the customer's mail server accepted exactly one reminder.",
+    "source": "mail-gateway-delivery-log",
+    "source_type": "independent_monitor",
+    "method": "Compare the invoices selected for this run with the gateway's delivery records, matched on invoice number.",
+    "window": { "opens_after_seconds": 900, "closes_after_seconds": 604800 }
+  }
+]
+```
+
+`expected_outcome` SHOULD be phrased so that a check can answer yes or no. The optional `window` is the period, counted from the end of the run, in which the check is meaningful. Before it opens, absence of the outcome proves nothing; after it closes, the source can no longer be relied on.
+
+### AA.3 The record
+
+Records validate against [`schema/outcome-verification.schema.json`](schema/outcome-verification.schema.json). One record covers **one outcome of one run**; a run with several contracts has several records.
+
+| Field | Req | Description |
+|-------|-----|-------------|
+| `sc_standard`, `sc_version` | ✓ | As in every ADEF document. |
+| `verification_id` | ✓ | UUID of this record. |
+| `agent_id` | ✓ | The agent that was executed. |
+| `agent_version` | (✓) | Version of the definition. Required if the definition declares one. |
+| `agent_definition_digest` | | `sha256:` digest over the RFC 8785 canonical JSON of the complete definition document. |
+| `run_id` | ✓ | The run, as in Agent State (§Q). |
+| `run_started_at`, `run_ended_at` | ✓, (✓) | Run times. The end is required if the contract has a window. |
+| `trace_context` | | `{traceparent, tracestate}` (W3C Trace Context). Links to the trace without copying it. |
+| `contract_id` *or* `run_contract` | ✓ | The declared outcome. Exactly one of the two. |
+| `verifier` | ✓ | `{type, id, agent_id}`; `type` is `system` or `human`. |
+| `verdict` | ✓ | `verified` / `not_achieved` / `unable_to_confirm` |
+| `reason`, `reason_detail` | (✓) | Only with `unable_to_confirm`, and then `reason` is required: `source_unavailable` / `outside_verification_window` / `insufficient_evidence` / `other`. |
+| `verified_at` | ✓ | When the verdict was reached. |
+| `evidence[]` | (✓) | `{source, source_type, observed_at, description, reference, uri, digest}`. Required for `verified` and `not_achieved`. |
+| `supersedes` | | `verification_id` of the record this one replaces. |
+| `signature` | | Base64 Ed25519 signature by the verifier over the canonical JSON of the record without this field. |
+
+### AA.4 Verdicts and independence
+
+| Verdict | Meaning | Needs |
+|---------|---------|-------|
+| `verified` | Independent evidence shows that the outcome occurred. | Evidence from the declared source |
+| `not_achieved` | Independent evidence shows that it did not occur. | Evidence from the declared source |
+| `unable_to_confirm` | The check could not settle it either way. | A reason |
+
+- A definitive verdict (`verified` or `not_achieved`) MUST cite at least one evidence item whose `source_type` is not `agent_output`, and at least one item MUST come from the source declared in the contract.
+- `agent_output` covers everything the executing agent wrote or relayed. That includes tool-call results that reached the verifier through the agent, and the opinion of an LLM judge that saw only such material. Such items MAY be included for comparison; they never carry a verdict.
+- A missing observation MUST NOT be reported as `not_achieved`. If the source could not be read, or was read outside the window, the verdict is `unable_to_confirm`.
+- Consumers MUST NOT treat `unable_to_confirm` as failure or as success. In particular, they MUST NOT repeat an action automatically because of it unless the action is idempotent.
+
+### AA.5 Rules beyond JSON Schema
+
+These compare fields or documents, so a schema validator cannot check them. Producers of records MUST comply with them, and consumers that act on a verdict MUST check those for which they have the documents.
+
+1. `run_contract.declared_at` is earlier than `run_started_at`.
+2. `contract_id` names an entry in the definition with the record's `agent_id` and `agent_version`. Contract ids are unique within a definition. If `agent_definition_digest` is present, it matches.
+3. The verifier is not the executing agent: neither `verifier.id` nor `verifier.agent_id` identifies the record's `agent_id`. The two MAY run on the same platform, but the verifier SHOULD read the source with its own credentials.
+4. For a definitive verdict, at least one evidence item has the contract's `source` and `source_type` and was observed at or after `run_started_at`.
+5. If the contract has a window, that item was observed before the window closed and, for `not_achieved`, after it opened. An early observation that the outcome occurred is sufficient for `verified`.
+6. No evidence is observed after `verified_at`, `run_ended_at` is not before `run_started_at`, and a window does not close before it opens.
+7. A record that supersedes another has the same `agent_id`, `agent_version`, `run_id` and contract, is not older, and does not supersede itself.
+
+The reference implementation checks them:
+
+```bash
+python -m adef check-outcome examples/outcome-verified.json --definition examples/invoice-chaser.json
+```
+
+### AA.6 Later checks
+
+Records are **immutable**. A later check produces a new record with a new `verification_id` and `supersedes`. The record that no other record supersedes is the current finding. A typical case is an outcome that takes time: the first check returns `unable_to_confirm` with `outside_verification_window`, and the second settles it.
+
+### AA.7 What a record does not show
+
+- **Causation.** A verified outcome occurred; it does not follow that the agent brought it about.
+- **Truth of the evidence.** `digest` shows that stored evidence has not changed, and `signature` shows who issued the record. Neither shows that the observation was correct.
+- **Declaration in advance, by itself.** `declared_at` is the producer's own statement. A contract in a versioned definition, with `agent_definition_digest`, is stronger, and stronger still if the definition is signed or published before the run.
+
+### AA.8 Security and privacy
+
+- Evidence often contains personal data. Records SHOULD refer to evidence rather than copy it, the definition's `compliance.pii_handling` applies to them, and `verifier.id` SHOULD be a role or pseudonymous identifier instead of a person's name.
+- Evidence `uri` values MUST NOT contain credentials or signed access tokens. Consumers MUST treat them as untrusted.
+- An executing agent that can write to the declared source can fabricate its own evidence. Choose a source the agent cannot alter, or state the limitation in the contract's `method`.
+
+### AA.9 Runtimes without support
+
+A runtime that does not support outcome verification MUST preserve `outcome_contracts[]` when it re-serialises a definition, and SHOULD report at import that the contracts will not be checked. It MUST NOT produce records on the basis of the agent's own output.
+
+Examples: [`outcome-verified.json`](examples/outcome-verified.json), [`outcome-not-achieved.json`](examples/outcome-not-achieved.json) and [`outcome-unable-to-confirm.json`](examples/outcome-unable-to-confirm.json), all for the contracts in [`invoice-chaser.json`](examples/invoice-chaser.json).
+
+---
+
+## AB. Naming and deprecated aliases
+
+Until 3.4.0 this standard was called AAIF, Autonomous Agent Interchange Format. It was renamed in 3.5.0 because the Agentic AI Foundation uses the same acronym.
+
+**Unchanged:** the number SC-006 and the `sc_standard` value, all schema `$id`s under `https://schemacommons.org/SC-006/`, and the vocabulary URIs.
+
+**Renamed:** the identifiers below. The old names are deprecated, remain valid throughout 3.x, and will be removed in 4.0.
+
+| Where | Name since 3.5 | Deprecated alias |
+|-------|----------------|------------------|
+| Conformance report | `report.adef_versions` | `report.aaif_versions` |
+| Platform manifest | `platform.adef_conformance_level` | `platform.aaif_conformance_level` |
+| Platform manifest | `platform.adef_versions_supported` | `platform.aaif_versions_supported` |
+| Well-known paths | `/.well-known/adef-manifest.json`, `/.well-known/adef-conformance.json` | `/.well-known/aaif-manifest.json`, `/.well-known/aaif-conformance.json` |
+| Handoff media type (§S) | `application/x-adef-handoff+ndjson` | `application/x-aaif-handoff+ndjson` |
+| Spans and metrics (§J) | `adef.agent.*`, `adef_agent_*` | `aaif.agent.*`, `aaif_agent_*` |
+| Registry names (§X) | `adef-*` | `aaif-*` |
+| JSON-LD prefix | `adef:` | `aaif:` (same URI) |
+| Python package | `adef` | `aaif` |
+| Assistants metadata key (legacy converter) | `x-adef` | `x-aaif` |
+
+- Consumers MUST accept both names throughout 3.x. If a document has both, the new name takes precedence.
+- Producers SHOULD write the new names. A document that a 3.4 consumer must still be able to read should use the old names only, because 3.4 schemas reject the new ones.
+- Platforms SHOULD serve both well-known paths during 3.x. Consumers SHOULD try the `adef` path first.
+- Runtimes MAY emit spans and metrics under both names during the transition.
 
 ---
 
@@ -914,14 +1114,26 @@ A platform publishes a **Conformance Report** validating against [`schema/confor
 - **[RFC 9535]** Gössner, S., et al., "JSONPath: Query Expressions for JSON", RFC 9535, 2024.
 - **[CEL]** Google, "Common Expression Language Specification", https://github.com/google/cel-spec.
 
+- **[RFC 8785]** Rundgren, A., et al., "JSON Canonicalization Scheme (JCS)", RFC 8785, 2020.
+
 ### Informative references
 
-- **[MCP]** Anthropic, "Model Context Protocol", 2024, https://modelcontextprotocol.io.
-- **[MCP-ROADMAP]** Model Context Protocol, "Roadmap", 2026-03-05, https://modelcontextprotocol.io/development/roadmap.
+- **[MCP]** "Model Context Protocol", revision 2026-07-28, https://modelcontextprotocol.io/specification/2026-07-28.
+- **[AGENT-SPEC]** Amini, et al., "Open Agent Specification", arXiv:2510.04173, 2025, https://github.com/oracle/agent-spec.
+- **[ADL]** Nederveld, T., "Agent Definition Language (ADL)", Internet-Draft, draft-nederveld-adl-02 (expired), 2026.
+- **[AGENTSCHEMA]** Microsoft, "AgentSchema", https://microsoft.github.io/AgentSchema/.
+- **[AGENT-FILE]** Letta, "Agent File (.af)", https://github.com/letta-ai/agent-file.
+- **[BRICK]** Sharaf, S., "BRICK: Portable Definition and Composition of AI Agents", Internet-Draft, draft-sharaf-brick-agent-definition-00 (work in progress), 2026.
+- **[EP-OUTCOME]** Schrock, I., "Outcome Binding for Authorized Actions and Independently Observed Effects", Internet-Draft, draft-schrock-ep-outcome-binding-00 (work in progress), 2026.
+- **[DELIVERY-EVIDENCE]** Abak, A., "Evidence Requirements for Agent Control Delivery and Outcome Reconciliation", Internet-Draft, draft-abak-agent-control-delivery-evidence-02 (work in progress), 2026.
+- **[AER-1]** Zambo, B., "AER-1: A Portable Execution Receipt for AI Agent Tool Calls", Internet-Draft, draft-zambo-aer1-26 (work in progress), 2026.
+- **[SCITT-RECEIPT]** Toraman, T., "A SCITT Profile for AI-Agent Action Receipts", Internet-Draft, draft-noa-scitt-ai-agent-receipt-01 (work in progress), 2026.
+- **[SCITT-EXECUTION]** Emirdag, P. and D. Feichtinger, "AI Agent Execution Profile of SCITT", Internet-Draft, draft-emirdag-scitt-ai-agent-execution-01 (work in progress), 2026.
+- **[XAIP]** "Signed Execution Receipts for AI Agent Tool Calls (XAIP Receipts)", Internet-Draft, draft-xkumakichi-xaip-receipts-03 (work in progress), 2026.
 - **[OTEL]** OpenTelemetry, "OpenTelemetry Specification", https://opentelemetry.io/docs/specs/.
-- **[OTEL-GENAI]** OpenTelemetry, "Semantic Conventions for Generative AI systems", experimental, https://opentelemetry.io/docs/specs/semconv/gen-ai/.
+- **[OTEL-GENAI]** OpenTelemetry, "GenAI Semantic Conventions", https://github.com/open-telemetry/semantic-conventions-genai.
 - **[OPENINFERENCE]** Arize AI, "OpenInference Semantic Conventions", https://github.com/Arize-ai/openinference.
-- **[APS]** Gaikwad, et al., "Agent Persistent State Profile (APS)", Internet-Draft, draft-gaikwad-aps-profile-00 (work in progress), IETF.
+- **[APS]** Gaikwad, M., "Agent Persistent State Profile", Internet-Draft, draft-gaikwad-aps-profile-01 (work in progress), 2026.
 - **[PROV-O]** W3C, "PROV-O: The PROV Ontology", W3C Recommendation, 2013.
 - **[JMESPath]** "JMESPath Specification", https://jmespath.org/specification.html.
 - **[JsonLogic]** "JsonLogic", https://jsonlogic.com.

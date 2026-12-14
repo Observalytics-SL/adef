@@ -1,5 +1,5 @@
 {
-  "registry": "aaif-capabilities",
+  "registry": "adef-capabilities",
   "sc_standard": "SC-006",
   "description": "Canonical vocabulary for agent.required_capabilities[] and platform manifest capability advertisement (SPECIFICATION §R, §U). Dot-namespaced '<category>.<capability>' strings. Platforms declare which of these they support; agents declare which they require; orchestrators match the two before dispatch.",
   "registration_policy": "Expert Review. New capabilities must be orthogonal to existing ones and reference the spec section that defines the behaviour they gate.",

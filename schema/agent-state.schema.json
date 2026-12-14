@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemacommons.org/SC-006/agent-state.schema.json",
-  "title": "AAIF Agent State Checkpoint",
-  "description": "Autonomous Agent Interchange Format (SC-006) — companion schema for agent state checkpoints. An Agent State document captures a complete, portable snapshot of a running agent's execution context: conversation history, memory contents, pipeline position, pending tool calls, and subagent states. It is used for cross-platform live migration, pause/resume, crash recovery, and debugging. Any conforming runtime that can produce a valid Agent State document from a running agent, and restore that state into a new agent instance, achieves live portability.",
+  "title": "ADEF Agent State Checkpoint",
+  "description": "Agent Definition and Exchange Format (SC-006) — companion schema for agent state checkpoints. An Agent State document captures a complete, portable snapshot of a running agent's execution context: conversation history, memory contents, pipeline position, pending tool calls, and subagent states. It is used for cross-platform live migration, pause/resume, crash recovery, and debugging. Any conforming runtime that can produce a valid Agent State document from a running agent, and restore that state into a new agent instance, achieves live portability.",
   "x-sc-standard": "SC-006",
-  "x-sc-version": "3.4.0",
+  "x-sc-version": "3.5.0",
   "type": "object",
   "required": ["sc_standard", "state_id", "agent_id", "checkpoint_at", "status"],
   "additionalProperties": false,
@@ -26,7 +26,7 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "default": "3.0.0",
-      "description": "AAIF schema version of this state document."
+      "description": "ADEF schema version of this state document."
     },
     "state_id": {
       "type": "string",

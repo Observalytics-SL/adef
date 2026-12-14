@@ -1,0 +1,34 @@
+{
+  "x-sc-schema": "outcome-verification.schema.json",
+  "_comment": "Root extension keys and a pointer to an earlier record.",
+  "sc_standard": "SC-006",
+  "sc_version": "3.5.0",
+  "verification_id": "90000001-0000-4000-8000-000000000001",
+  "agent_id": "f0000001-0000-4000-8000-000000000001",
+  "run_id": "40000001-0000-4000-8000-000000000001",
+  "run_started_at": "2026-12-01T10:00:00Z",
+  "run_contract": {
+    "declared_at": "2026-12-01T09:59:00Z",
+    "expected_outcome": "Ticket 4711 is closed.",
+    "source": "ticket-system",
+    "source_type": "target_system",
+    "method": "Read the ticket status from the ticket system's API."
+  },
+  "verifier": {
+    "type": "system",
+    "id": "ticket-audit-job"
+  },
+  "verdict": "verified",
+  "verified_at": "2026-12-01T10:30:00Z",
+  "evidence": [
+    {
+      "source": "ticket-system",
+      "source_type": "target_system",
+      "observed_at": "2026-12-01T10:29:00Z"
+    }
+  ],
+  "x-acme-ticket": {
+    "queue": "audit"
+  },
+  "supersedes": "90000000-0000-4000-8000-000000000000"
+}

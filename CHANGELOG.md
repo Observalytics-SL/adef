@@ -1,6 +1,6 @@
-# SC-006 AAIF — Changelog
+# SC-006 ADEF — Changelog
 
-All notable changes to the Autonomous Agent Interchange Format are documented here.
+All notable changes to the Agent Definition and Exchange Format, formerly the Autonomous Agent Interchange Format (AAIF), are documented here. Entries up to 3.4.0 use the old name.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -8,6 +8,49 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 A **MAJOR** version increment means an incompatible schema change (field removed, type changed, enum value removed).
 A **MINOR** version increment means a backwards-compatible addition (new optional field or enum value).
 A **PATCH** version increment means clarifications, documentation fixes, or non-normative example changes.
+
+---
+
+## [3.5.0] — Unreleased
+
+Backward-compatible (MINOR). Every valid 3.4 document is valid under 3.5.
+
+### Renamed
+
+**AAIF is now ADEF, Agent Definition and Exchange Format.** The Agentic AI Foundation uses the acronym AAIF; the two are unrelated. The number SC-006, all schema `$id`s and the vocabulary URIs stay the same. Identifiers that contained `aaif` have an `adef` name, and the old names keep working until 4.0. SPECIFICATION §AB lists them all:
+
+- `aaif_versions` → `adef_versions`; `aaif_conformance_level` → `adef_conformance_level`; `aaif_versions_supported` → `adef_versions_supported`
+- `/.well-known/aaif-*.json` → `/.well-known/adef-*.json`; `application/x-aaif-handoff+ndjson` → `application/x-adef-handoff+ndjson`
+- `aaif.agent.*` and `aaif_agent_*` → `adef.agent.*` and `adef_agent_*`; registry names `aaif-*` → `adef-*`
+- Python package `aaif` → `adef`; `import aaif` still works, with a deprecation warning
+
+3.4 schemas reject the new names. Use the old ones in a document that a 3.4 consumer must be able to read.
+
+### Added
+
+**Outcome verification (SPECIFICATION §AA)** — optional, and outside the conformance levels.
+
+- `agent.outcome_contracts[]` declares intended results before a run, with the source and method for checking them.
+- `schema/outcome-verification.schema.json`: a record, separate from the trace, of what an independent check found. Verdicts are `verified`, `not_achieved` and `unable_to_confirm`. A definitive verdict needs evidence that does not come from the agent.
+- `python -m adef check-outcome` and `adef.outcomes` check the rules JSON Schema cannot express, such as declaration before the run and a verifier other than the agent.
+- Three example records, and fixtures in `tests/conformance/`, including a new `invalid-semantic/` directory.
+
+Outcome verification was prompted by a public proposal, issue #1 in the project's repository.
+
+**Tooling** — `validate(..., strict_formats=True)` and `--strict-formats` enforce `uuid` and `date-time`; the default is unchanged. `tools/validate.py` accepts file names and `--all`.
+
+### Changed
+
+- The OpenAI Assistants converter is marked legacy: OpenAI shut that API down on 2026-08-26. It is no longer presented as evidence of portability.
+- `python tools/validate.py` and `test_conformance.py` use the agent schema when a document names none, instead of the first schema alphabetically.
+
+### Fixed
+
+- **Prior art (§N).** Earlier versions stated that no other standard for portable agent definitions had been found. That was wrong. §N now compares ADEF with Open Agent Specification, Agent Definition Language, AgentSchema, Agent File and BRICK.
+- **MCP (§G).** Corrected to the transports MCP defines (stdio, Streamable HTTP) and to its stateless 2026-07-28 revision. `mcp://` is described as what it is, an ADEF convention.
+- `context.jsonld` defined `version` twice, so an agent's version expanded to the vault secret version. The vault terms are now scoped to `vault_ref`.
+- Several examples had identifiers that are not valid UUIDs, and the checkpoint example a checksum that could not be correct.
+- Broken commands and links in SPECIFICATION, CONFORMANCE and ADOPTERS; retired model names in examples.
 
 ---
 

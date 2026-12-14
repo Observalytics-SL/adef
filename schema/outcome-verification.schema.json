@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemacommons.org/SC-006/outcome-verification.schema.json",
+  "title": "ADEF Outcome Verification Record",
+  "description": "Agent Definition and Exchange Format (SC-006) — companion schema recording whether the intended result of one agent run actually occurred in the outside world. One record covers one outcome of one run. The record is separate from the execution trace and links to it: a trace states what the agent did, this record states what an independent check found afterwards. See SPECIFICATION §AA. Rules that compare fields or documents (time order, verifier identity, contract lookup) cannot be expressed in JSON Schema and are listed in §AA.5.",
+  "x-sc-standard": "SC-006",
+  "x-sc-version": "3.5.0",
+  "type": "object",
+  "required": [
+    "sc_standard", "sc_version", "verification_id", "agent_id", "run_id",
+    "run_started_at", "verifier", "verdict", "verified_at"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {
+      "description": "Reserved extension namespace (SPECIFICATION §W). Consumers MUST ignore extension keys they do not understand, and an extension key MUST NOT change the meaning of a verdict."
+    }
+  },
+  "oneOf": [
+    { "required": ["contract_id"] },
+    { "required": ["run_contract"] }
+  ],
+  "if": {
+    "required": ["verdict"],
+    "properties": { "verdict": { "const": "unable_to_confirm" } }
+  },
+  "then": {
+    "required": ["reason"]
+  },
+  "else": {
+    "required": ["evidence"],
+    "properties": {
+      "evidence": {
+        "contains": {
+          "type": "object",
+          "required": ["source_type"],
+          "properties": {
+            "source_type": { "enum": ["target_system", "independent_monitor", "third_party", "human"] }
+          }
+        }
+      },
+      "reason": false,
+      "reason_detail": false
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "window": {
+      "type": "object",
+      "description": "Period in which a check of this outcome is meaningful, in seconds after the run ends. Before it opens, the outcome may simply not have happened yet, so its absence proves nothing; after it closes, the source can no longer be relied on.",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "opens_after_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Seconds after the run ends before which an absent outcome says nothing."
+        },
+        "closes_after_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Seconds after the run ends after which the source can no longer be relied on for this outcome. Omit if it never expires."
+        }
+      }
+    }
+  },
+  "properties": {
+    "_comment": {
+      "type": "string",
+      "description": "Non-normative human annotation (SPECIFICATION §W). Ignored by consumers."
+    },
+    "sc_standard": {
+      "const": "SC-006",
+      "description": "Standard identifier — must be 'SC-006'."
+    },
+    "sc_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "ADEF schema version of this record. This document type was introduced in 3.5.0."
+    },
+    "verification_id": {
+      "$ref": "#/$defs/uuid",
+      "description": "Unique identifier of this record. Records are immutable: a later check gets a new verification_id and points back with supersedes."
+    },
+    "supersedes": {
+      "$ref": "#/$defs/uuid",
+      "description": "verification_id of the earlier record that this one replaces as the current finding for the same run and outcome. The earlier record is kept unchanged."
+    },
+    "agent_id": {
+      "$ref": "#/$defs/uuid",
+      "description": "The agent_id of the agent definition (agent.schema.json) that was executed."
+    },
+    "agent_version": {
+      "type": "string",
+      "description": "The agent.version of the definition that was executed. Required whenever the definition declares a version."
+    },
+    "agent_definition_digest": {
+      "$ref": "#/$defs/digest",
+      "description": "SHA-256 over the RFC 8785 canonical JSON of the agent definition that was executed. Ties contract_id to the exact contract text that was in force, so that a later edit of the definition is detectable."
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid",
+      "description": "The execution run being checked. Same value as run_id in the run's Agent State documents."
+    },
+    "run_started_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "When the run started. Needed to show that the outcome was declared, and observed, on the right side of the run."
+    },
+    "run_ended_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "When the run ended. Required when the contract declares a window, because the window is counted from this time."
+    },
+    "trace_context": {
+      "type": "object",
+      "description": "Link to the execution trace, as W3C Trace Context. The trace is referenced, never copied into this record.",
+      "additionalProperties": false,
+      "required": ["traceparent"],
+      "properties": {
+        "traceparent": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+          "description": "traceparent value of the run's root span."
+        },
+        "tracestate": {
+          "type": "string",
+          "description": "Optional vendor-specific tracestate value."
+        }
+      }
+    },
+
+    "contract_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The id of the entry in agent.outcome_contracts[] that this record checks. Use this or run_contract, never both."
+    },
+    "run_contract": {
+      "type": "object",
+      "description": "Outcome declared for this run only, for work whose expected result is not known when the agent is defined. Same fields as an agent.outcome_contracts[] entry, with declared_at in place of id. Use this or contract_id, never both.",
+      "additionalProperties": false,
+      "required": ["declared_at", "expected_outcome", "source", "source_type", "method"],
+      "properties": {
+        "declared_at": {
+          "$ref": "#/$defs/timestamp",
+          "description": "When the expected outcome was fixed. MUST be earlier than run_started_at."
+        },
+        "expected_outcome": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The state of the world that should hold if the run achieved its purpose, phrased so that a check can say yes or no."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable name of the system, service or role to consult. Evidence refers to it by the same value."
+        },
+        "source_type": {
+          "type": "string",
+          "enum": ["target_system", "independent_monitor", "third_party", "human"],
+          "description": "Kind of source. 'agent_output' is deliberately not allowed: the agent cannot be named in advance as the judge of its own work."
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the source is checked, precisely enough for someone else to repeat it."
+        },
+        "window": { "$ref": "#/$defs/window" }
+      }
+    },
+
+    "verifier": {
+      "type": "object",
+      "description": "Who or what performed the check. MUST NOT be the agent that executed the run.",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["system", "human"],
+          "description": "'system' covers monitoring jobs, test harnesses and other agents; 'human' a person or a staffed role."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of the verifier (service name, URI, DID, or role). Prefer a role or pseudonymous id over a person's name."
+        },
+        "agent_id": {
+          "$ref": "#/$defs/uuid",
+          "description": "Set when the verifier is itself an agent with an ADEF definition. MUST differ from the record's agent_id."
+        }
+      }
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["verified", "not_achieved", "unable_to_confirm"],
+      "description": "'verified': independent evidence shows the outcome occurred; 'not_achieved': independent evidence shows it did not; 'unable_to_confirm': the check could not settle it either way. A missing observation is never 'not_achieved'."
+    },
+    "reason": {
+      "type": "string",
+      "enum": ["source_unavailable", "outside_verification_window", "insufficient_evidence", "other"],
+      "description": "Why the outcome could not be confirmed. Required with, and only allowed with, verdict 'unable_to_confirm'."
+    },
+    "reason_detail": {
+      "type": "string",
+      "description": "Human-readable explanation of reason. Required when reason is 'other'."
+    },
+    "verified_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "When the verdict was reached."
+    },
+    "evidence": {
+      "type": "array",
+      "description": "Observations the verdict rests on. 'verified' and 'not_achieved' need at least one item whose source_type is not 'agent_output'.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "source_type", "observed_at"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Where the observation came from. Same value as the contract's source when it is the declared source."
+          },
+          "source_type": {
+            "type": "string",
+            "enum": ["target_system", "independent_monitor", "third_party", "human", "agent_output"],
+            "description": "'target_system': the system whose state should have changed, read by the verifier; 'independent_monitor': a monitor the agent does not control; 'third_party': an outside organisation; 'human': a person who looked; 'agent_output': anything the executing agent wrote or relayed, including tool-call results and the opinion of an LLM judge that saw only those."
+          },
+          "observed_at": {
+            "$ref": "#/$defs/timestamp",
+            "description": "When the source was read."
+          },
+          "description": {
+            "type": "string",
+            "description": "What was observed."
+          },
+          "reference": {
+            "type": "string",
+            "description": "Identifier of the observed item inside the source (record id, message id, ticket number)."
+          },
+          "uri": {
+            "type": "string",
+            "format": "uri",
+            "description": "Optional location of the stored evidence. MUST NOT contain credentials or signed access tokens."
+          },
+          "digest": {
+            "$ref": "#/$defs/digest",
+            "description": "Optional SHA-256 over the exact bytes of the stored evidence, so that later changes are detectable."
+          }
+        }
+      }
+    },
+    "signature": {
+      "type": "string",
+      "description": "Optional base64-encoded Ed25519 signature by the verifier over the RFC 8785 canonical JSON of this record without this field. Shows who issued the record, not that its content is true."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["reason"],
+        "properties": { "reason": { "const": "other" } }
+      },
+      "then": { "required": ["reason_detail"] }
+    }
+  ]
+}

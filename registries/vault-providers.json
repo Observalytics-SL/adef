@@ -1,7 +1,7 @@
 {
-  "registry": "aaif-vault-providers",
+  "registry": "adef-vault-providers",
   "sc_standard": "SC-006",
-  "description": "Secret-vault providers for tools[].auth.vault_ref.provider (SPECIFICATION §D, §L). The runtime resolves the secret at execution time using its own configured vault credentials; secret values never appear in an AAIF document.",
+  "description": "Secret-vault providers for tools[].auth.vault_ref.provider (SPECIFICATION §D, §L). The runtime resolves the secret at execution time using its own configured vault credentials; secret values never appear in an ADEF document.",
   "registration_policy": "Specification Required (a public secret-resolution API).",
   "updated_at": "2026-06-11",
   "entries": [

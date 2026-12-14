@@ -1,6 +1,6 @@
-# AAIF Extension Registries
+# ADEF Extension Registries
 
-> **How AAIF grows without forking.** The core JSON Schema (`schema/agent.schema.json`) deliberately enumerates only a *recommended* set of identifiers. The full, living list of allowed values for each open extension point lives here, as machine-readable registries that the community extends by pull request. New vendors, vault providers, memory backends, or condition languages can be added **without a breaking schema change**.
+> **How ADEF grows without forking.** The core JSON Schema (`schema/agent.schema.json`) deliberately enumerates only a *recommended* set of identifiers. The full, living list of allowed values for each open extension point lives here, as machine-readable registries that the community extends by pull request. New vendors, vault providers, memory backends, or condition languages can be added **without a breaking schema change**.
 
 This is the same mechanism IANA uses to keep IP, MIME, and HTTP registries open and stable for decades. See [SPECIFICATION §X](../SPECIFICATION.md) for the normative rules.
 
@@ -43,7 +43,7 @@ Every file validates against [`registry.schema.json`](registry.schema.json) and 
 1. Add an entry to the relevant `*.json` file (keep entries grouped by `status`, then roughly by maturity).
 2. Set `status: "provisional"` unless an Editor is promoting it to `standard`.
 3. Fill in the policy-required fields (docs URL, spec link, etc.).
-4. Run `python tools/test_registries.py SC-006-agent-interchange-format` — it must pass.
+4. Run `python tools/test_registries.py` — it must pass.
 5. Open a PR titled `SC-006: register <registry> id '<id>'`.
 
 Lazy consensus applies: no Editor objection within 14 days = accepted.

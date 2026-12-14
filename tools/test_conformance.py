@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-AAIF Conformance Test Suite Runner
+ADEF Conformance Test Suite Runner
 ===================================
 Tests that:
-  - every file under tests/conformance/valid/   PASSES schema validation
-  - every file under tests/conformance/invalid/ FAILS  schema validation
+  - every file under tests/conformance/valid/             is accepted
+  - every file under tests/conformance/invalid/           is rejected by JSON Schema
+  - every file under tests/conformance/invalid-semantic/  passes JSON Schema, but is
+    rejected by the additional rules of SPECIFICATION §AA.5
 
 Usage (from repo root):
     python tools/test_conformance.py
@@ -15,123 +17,67 @@ Exit code 1 = one or more assertions failed.
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import os
 import sys
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-X_SC_SCHEMA_KEY = "x-sc-schema"
-COMMENT_KEY = "_comment"
+from pathlib import Path
 
 try:
-    from jsonschema import Draft202012Validator, SchemaError, ValidationError  # type: ignore
-    HAVE_JSONSCHEMA = True
-except ImportError:  # pragma: no cover
-    HAVE_JSONSCHEMA = False
+    import jsonschema  # noqa: F401
+except ImportError:
+    sys.exit("Install jsonschema first:  pip install jsonschema")
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+from adef import schema_errors, validate  # noqa: E402
 
 
-def load_schemas(schema_dir: str) -> dict[str, dict]:
-    schemas: dict[str, dict] = {}
-    for path in glob.glob(os.path.join(schema_dir, "*.schema.json")):
-        name = os.path.basename(path)
-        with open(path, encoding="utf-8") as f:
-            schemas[name] = json.load(f)
-    return schemas
+def accepted(data: dict) -> tuple[bool, str]:
+    errors = validate(data, strict_formats=True)
+    return not errors, "; ".join(errors)
 
 
-def validate_example(data: dict, schemas: dict[str, dict]) -> list[str]:
-    """Return a list of validation error messages (empty = valid)."""
-    if not HAVE_JSONSCHEMA:
-        # Minimal fallback: just check required fields exist in root
-        if "sc_standard" not in data:
-            return ["Missing sc_standard (no jsonschema package installed)"]
-        return []
+def rejected(data: dict) -> tuple[bool, str]:
+    errors = schema_errors(data, strict_formats=True)
+    return bool(errors), errors[0][:70] if errors else "expected rejection, but it passed"
 
-    schema_name = data.get(X_SC_SCHEMA_KEY)
-    if schema_name is None:
-        # Fall back to first schema alphabetically
-        schema_name = sorted(schemas.keys())[0]
 
-    if schema_name not in schemas:
-        return [f"Schema '{schema_name}' not found in schema/ directory"]
+def rejected_semantically(data: dict) -> tuple[bool, str]:
+    errors = schema_errors(data)
+    if errors:
+        return False, f"should pass JSON Schema, but: {errors[0]}"
+    errors = validate(data)
+    return bool(errors), errors[0][:70] if errors else "expected rejection, but it passed"
 
-    schema = schemas[schema_name]
-    # Strip meta/routing keys before validation
-    cleaned = {k: v for k, v in data.items()
-               if k not in (X_SC_SCHEMA_KEY, COMMENT_KEY)}
 
-    validator = Draft202012Validator(schema)
-    errors = sorted(validator.iter_errors(cleaned), key=lambda e: list(e.path))
-    return [f"{list(e.path)}: {e.message}" for e in errors]
+SUITES = [
+    ("valid", "must-pass", accepted),
+    ("invalid", "must-reject (JSON Schema)", rejected),
+    ("invalid-semantic", "must-reject (semantic rules)", rejected_semantically),
+]
 
 
 def run() -> int:
-    schema_dir = os.path.join(ROOT, "schema")
-    if not os.path.isdir(schema_dir):
-        print(f"  ERROR  schema/ directory not found at {schema_dir}")
-        return 1
-
-    schemas = load_schemas(schema_dir)
-    if not schemas:
-        print(f"  ERROR  no *.schema.json files found in {schema_dir}")
-        return 1
-
-    tests_base = os.path.join(ROOT, "tests", "conformance")
-    valid_dir   = os.path.join(tests_base, "valid")
-    invalid_dir = os.path.join(tests_base, "invalid")
-
-    passed = 0
-    failed = 0
-
-    # ── valid fixtures — must pass ──────────────────────────────────────────
-    print("\n── AAIF  conformance suite")
-    print("  ┌─ must-pass")
-    for path in sorted(glob.glob(os.path.join(valid_dir, "*.json"))):
-        name = os.path.relpath(path, ROOT)
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        errors = validate_example(data, schemas)
-        if errors:
-            print(f"  │  FAIL  {os.path.basename(path)}")
-            for e in errors:
-                print(f"  │        {e}")
+    passed = failed = 0
+    print("\n── ADEF  conformance suite")
+    for directory, title, check in SUITES:
+        print(f"  ├─ {title}")
+        paths = sorted((ROOT / "tests" / "conformance" / directory).glob("*.json"))
+        if not paths:
+            print(f"  │  FAIL  no fixtures in {directory}/")
             failed += 1
-        else:
-            print(f"  │  ✓  {os.path.basename(path)}")
-            passed += 1
+        for path in paths:
+            ok, detail = check(json.loads(path.read_text(encoding="utf-8")))
+            print(f"  │  {'✓' if ok else 'FAIL'}  {path.name}" + (f"  [{detail}]" if detail else ""))
+            passed += ok
+            failed += not ok
 
-    # ── invalid fixtures — must fail ────────────────────────────────────────
-    print("  ├─ must-reject")
-    for path in sorted(glob.glob(os.path.join(invalid_dir, "*.json"))):
-        name = os.path.relpath(path, ROOT)
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        errors = validate_example(data, schemas)
-        if errors:
-            # Correctly rejected
-            print(f"  │  ✓  {os.path.basename(path)}  [{errors[0][:60]}…]")
-            passed += 1
-        else:
-            print(f"  │  FAIL  {os.path.basename(path)}  (expected rejection but it passed!)")
-            failed += 1
-
-    # ── summary ─────────────────────────────────────────────────────────────
     total = passed + failed
     print("  └─" + "─" * 56)
-    if failed == 0:
-        print(f"  ALL GOOD  —  {passed}/{total} assertions passed")
-    else:
-        print(f"  FAILURES  —  {failed}/{total} assertions failed")
-    print()
-
-    return 0 if failed == 0 else 1
-
-
-def main() -> None:
-    argparse.ArgumentParser(description="AAIF Conformance Test Runner").parse_args()
-    sys.exit(run())
+    print(f"  {'FAILURES' if failed else 'ALL GOOD'}  —  {passed}/{total} assertions passed\n")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    argparse.ArgumentParser(description="ADEF Conformance Test Runner").parse_args()
+    sys.exit(run())

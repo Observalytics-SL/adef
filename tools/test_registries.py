@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Schema Commons — AAIF (SC-006) registry consistency check.
+Schema Commons — ADEF (SC-006) registry consistency check.
 
 Verifies that:
   1. every registries/*.json validates against registries/registry.schema.json,
@@ -67,7 +67,7 @@ def main() -> int:
     except ImportError:
         meta_validator = None
 
-    print(f"\n{DIM}── AAIF  registry suite{RESET}")
+    print(f"\n{DIM}── ADEF  registry suite{RESET}")
     failures = 0
     checks = 0
 

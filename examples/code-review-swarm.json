@@ -2,7 +2,7 @@
   "x-sc-schema": "agent.schema.json",
   "sc_standard": "SC-006",
   "sc_version": "2.1.0",
-  "agent_id": "f6a7b8c9-0006-4000-8000-codeswarm01",
+  "agent_id": "f6a7b8c9-0006-4000-8000-000000000006",
   "status": "active",
   "tags": ["code-review", "swarm", "parallel", "security", "quality"],
   "agent": {
@@ -14,9 +14,9 @@
     "skills": ["orchestration", "code-review", "parallel-execution", "synthesis"],
     "model": {
       "provider": "openai",
-      "preferred": "gpt-4o",
+      "preferred": "gpt-5.6-sol",
       "fallbacks": [
-        { "provider": "anthropic", "model": "claude-sonnet-4-5" },
+        { "provider": "anthropic", "model": "claude-sonnet-5-5" },
         { "provider": "groq",      "model": "llama-3.3-70b-versatile" }
       ],
       "routing_strategy": "latency",
@@ -28,25 +28,25 @@
       "role": "orchestrator",
       "subagents": [
         {
-          "ref": "aa000001-cafe-4000-8000-secreviewer1",
+          "ref": "aa000001-cafe-4000-8000-000000000001",
           "alias": "security_reviewer",
           "role": "specialist",
           "when": { "lang": "always", "nl": "run in parallel with style and logic reviewers" }
         },
         {
-          "ref": "bb000002-cafe-4000-8000-stylerevwr1",
+          "ref": "bb000002-cafe-4000-8000-000000000001",
           "alias": "style_reviewer",
           "role": "specialist",
           "when": { "lang": "always", "nl": "run in parallel with security and logic reviewers" }
         },
         {
-          "ref": "cc000003-cafe-4000-8000-logicrevwr1",
+          "ref": "cc000003-cafe-4000-8000-000000000001",
           "alias": "logic_reviewer",
           "role": "specialist",
           "when": { "lang": "always", "nl": "run in parallel with security and style reviewers" }
         },
         {
-          "ref": "dd000004-cafe-4000-8000-synthesize1",
+          "ref": "dd000004-cafe-4000-8000-000000000001",
           "alias": "synthesizer",
           "role": "worker",
           "when": "after all three reviewers complete",
@@ -247,7 +247,7 @@
       "otlp_endpoint":         "http://otel-collector.internal:4317"
     },
     "evaluation": {
-      "judge_model": "gpt-4o",
+      "judge_model": "gpt-5.6-sol",
       "metrics": [
         { "name": "task_completion",  "threshold": 0.92 },
         { "name": "faithfulness",     "threshold": 0.88 },

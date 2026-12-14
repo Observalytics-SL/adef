@@ -1,44 +1,44 @@
 {
   "x-sc-schema": "conformance-report.schema.json",
-  "_comment": "Example AAIF conformance self-certification report. A real platform publishes this at /.well-known/aaif-conformance.json. See SPECIFICATION §Y and CONFORMANCE.md.",
+  "_comment": "Example ADEF conformance self-certification report. A real platform publishes this at /.well-known/adef-conformance.json. See SPECIFICATION §Y and CONFORMANCE.md.",
   "sc_standard": "SC-006",
   "report": {
-    "generated_at": "2026-06-11T12:00:00Z",
-    "expires_at": "2026-12-11T12:00:00Z",
-    "aaif_versions": ["3.2.0", "3.3.0", "3.4.0"],
-    "report_url": "https://aaif.acme.example/.well-known/aaif-conformance.json"
+    "generated_at": "2026-12-11T12:00:00Z",
+    "expires_at": "2027-06-11T12:00:00Z",
+    "adef_versions": ["3.2.0", "3.3.0", "3.4.0", "3.5.0"],
+    "report_url": "https://adef.acme.example/.well-known/adef-conformance.json"
   },
   "platform": {
-    "name": "Example AAIF Runtime",
+    "name": "Example ADEF Runtime",
     "version": "1.4.0",
     "vendor": "Acme Corp",
-    "manifest_url": "https://aaif.acme.example/.well-known/aaif-manifest.json",
-    "homepage": "https://aaif.acme.example"
+    "manifest_url": "https://adef.acme.example/.well-known/adef-manifest.json",
+    "homepage": "https://adef.acme.example"
   },
   "claims": [
     {
       "level": "Enterprise",
       "direction": "consumer",
       "test_suite": {
-        "corpus": "SC-006@3.4.0 tests/conformance",
-        "passed": 21,
-        "total": 21,
-        "ran_at": "2026-06-11T11:58:00Z",
-        "log_url": "https://ci.acme.example/runs/aaif-conformance/8412"
+        "corpus": "SC-006@3.5.0 tests/conformance",
+        "passed": 55,
+        "total": 55,
+        "ran_at": "2026-12-11T11:58:00Z",
+        "log_url": "https://ci.acme.example/runs/adef-conformance/8412"
       }
     },
     {
       "level": "Portable",
       "direction": "producer",
       "test_suite": {
-        "corpus": "SC-006@3.4.0 tests/conformance",
-        "passed": 21,
-        "total": 21,
-        "ran_at": "2026-06-11T11:58:00Z"
+        "corpus": "SC-006@3.5.0 tests/conformance",
+        "passed": 55,
+        "total": 55,
+        "ran_at": "2026-12-11T11:58:00Z"
       },
       "roundtrip": [
         {
-          "framework": "openai_assistant",
+          "framework": "langgraph",
           "lossless_fields": [
             "agent.name", "agent.instructions", "agent.model.preferred",
             "agent.model.response_format", "agent.tools[].name",
@@ -65,6 +65,6 @@
   },
   "attestation": {
     "attested_by": "Platform Engineering, Acme Corp",
-    "contact": "aaif-conformance@acme.example"
+    "contact": "adef-conformance@acme.example"
   }
 }

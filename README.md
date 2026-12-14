@@ -1,12 +1,14 @@
-# SC-006 · AAIF — Autonomous Agent Interchange Format
+# SC-006 · ADEF — Agent Definition and Exchange Format
 
-[![Schema Commons Standard](assets/schema-commons-badge.svg)](https://github.com/Observalytics-SL) ![Draft 3.4](https://img.shields.io/badge/status-draft%203.4-orange) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20845316.svg)](https://doi.org/10.5281/zenodo.20845316) [![Cite](https://img.shields.io/badge/cite-CITATION.cff-blue)](CITATION.cff) [![IETF I-D](https://img.shields.io/badge/IETF%20I--D-draft--schemacommons--aaif--00-9cf)](https://datatracker.ietf.org/doc/draft-schemacommons-aaif/) [![CI](https://github.com/Observalytics-SL/aaif/actions/workflows/validate.yml/badge.svg)](https://github.com/Observalytics-SL/aaif/actions/workflows/validate.yml)
+[![Schema Commons Standard](assets/schema-commons-badge.svg)](https://github.com/Observalytics-SL) ![Draft 3.5](https://img.shields.io/badge/status-draft%203.5-orange) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20845316.svg)](https://doi.org/10.5281/zenodo.20845316) [![Cite](https://img.shields.io/badge/cite-CITATION.cff-blue)](CITATION.cff) [![IETF I-D](https://img.shields.io/badge/IETF%20I--D-draft--schemacommons--adef--00-9cf)](https://datatracker.ietf.org/doc/draft-schemacommons-adef/) [![CI](https://github.com/Observalytics-SL/adef/actions/workflows/validate.yml/badge.svg)](https://github.com/Observalytics-SL/adef/actions/workflows/validate.yml)
 
-> **Portable AI agent definitions.** AI agent frameworks each use a proprietary format for goals, model routing, tools, memory, and orchestration topology. AAIF is a vendor-neutral JSON Schema document format that captures all of that in a single file any conforming runtime can execute.
+> **Portable AI agent definitions.** AI agent frameworks each use a proprietary format for goals, model routing, tools, memory, and orchestration topology. ADEF is a vendor-neutral JSON Schema document format that captures all of that in a single file any conforming runtime can execute.
+
+> ADEF was called AAIF (Autonomous Agent Interchange Format) up to version 3.4. It is unrelated to the Agentic AI Foundation, the Linux Foundation project that uses the acronym AAIF.
 
 ## The problem
 
-An agent you build in one tool is trapped there. Goals, tools, memory, guardrails, provider routing, and orchestration topology are all expressed differently per vendor — so there's no portability and no shared library of agents.
+An agent you build in one tool is hard to move to another. Goals, tools, memory, guardrails, provider routing, and orchestration topology are all expressed differently per vendor, so moving an agent means rewriting it.
 
 ## The solution
 
@@ -17,15 +19,16 @@ A single, vendor-neutral agent definition covering the full lifecycle of a produ
   "agent_id": "...",
   "agent": {
     "goal": "...",
-    "model": { "provider": "anthropic", "preferred": "claude-opus-4-5", "fallbacks": [...] },
+    "model": { "provider": "anthropic", "preferred": "claude-opus-5-5", "fallbacks": [...] },
     "orchestration": { "role": "orchestrator", "subagents": [...], "parallel_execution": true },
     "context": [...],
     "tools": [...],
     "memory": [...],
     "constraints": [...],
+    "outcome_contracts": [...],
     "runtime": { "timeout_seconds": 300 },
     "telemetry": { "tracing": true },
-    "evaluation": { "judge_model": "gpt-4o", "metrics": [...] },
+    "evaluation": { "judge_model": "gpt-5.6-sol", "metrics": [...] },
     "compliance": { "safety_level": "strict", "data_residency": "EU" }
   }
 }
@@ -35,26 +38,21 @@ Aligned with OpenAI/Anthropic/Gemini function-calling, Model Context Protocol (M
 
 ## Status & honest expectations
 
-AAIF is an **early-stage draft standard with no external adopters yet**. "Run anywhere" is the design goal, not a claim about today — true cross-runtime portability depends on other platforms implementing it, which hasn't happened yet. The concrete near-term value is real and available now:
+ADEF is an **early-stage draft standard with no external adopters yet**. "Run anywhere" is the design goal, not a claim about today — true cross-runtime portability depends on other platforms implementing it, which hasn't happened yet. It is also not the only format of its kind: [Open Agent Specification](https://github.com/oracle/agent-spec) is the closest, and [SPECIFICATION §N](SPECIFICATION.md) compares it and others with ADEF. What you can use now:
 
 - a clean, versioned **export/import format** for your own agent library, so agents aren't trapped in one tool;
-- **dogfooding** on a reference runtime (the first runtime to implement AAIF is listed as the reference in [ADOPTERS.md](ADOPTERS.md));
+- **dogfooding** on a reference runtime (the first runtime to implement ADEF is listed as the reference in [ADOPTERS.md](ADOPTERS.md));
 - **first-adopter credibility** if you help shape the spec early.
 
 Two known design trade-offs are documented rather than hidden: routing/handoff conditions can be natural-language hints (non-deterministic — prefer the structured forms in [§V](SPECIFICATION.md)), and full **Stateful** conformance (live migration, streaming handoff) is large — most implementations should target **Enterprise** first.
 
-## What's new in v2.1 and v3
+## What's new in 3.5
 
-| Area | v1 | v2 | v2.1 | v3 |
-|------|----|----|------|-----|
-| LLM routing | Single model | Fallbacks + routing | ← | ← |
-| Multi-agent | — | All topologies | ← | ← |
-| Tool auth | — | `env_var` | **`vault_ref`** (5 providers) | ← |
-| Capability negotiation | — | — | **`required_capabilities[]`** | ← |
-| Provider params | Standard fields | Standard fields | **`params.extended`** pass-through | ← |
-| Agent state | — | — | — | **`agent-state.schema.json`** |
-| Live migration | — | — | — | **7-step migration protocol** |
-| Streaming handoff | — | — | — | **NDJSON wire format (§S)** |
+- **Outcome verification.** An agent can finish without errors while the result it was meant to bring about never happens. Agent definitions can now declare that result in advance, with the source and method to check it (`agent.outcome_contracts[]`), and a separate record states what an independent check found: `verified`, `not_achieved` or `unable_to_confirm`. The agent's own output never counts as proof. See [SPECIFICATION §AA](SPECIFICATION.md).
+- **New name.** AAIF is now ADEF. Existing documents stay valid, and the old identifiers work throughout 3.x ([§AB](SPECIFICATION.md)).
+- **Corrections.** The comparison with other agent formats, the MCP guidance, and the status of the OpenAI Assistants converter.
+
+Earlier versions added multi-agent topologies and provider fallbacks (2.0), vault references and capability negotiation (2.1), Agent State checkpoints and streaming handoff (3.0), platform manifests (3.1), structured conditions (3.2), and registries with self-certification (3.4). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Multi-agent topology patterns
 
@@ -73,34 +71,35 @@ Two known design trade-offs are documented rather than hidden: routing/handoff c
 
 ## LLM provider support
 
-AAIF supports 16 providers out of the box: `openai`, `anthropic`, `google`, `vertex_ai`, `mistral`, `cohere`, `groq`, `ollama`, `azure_openai`, `bedrock`, `huggingface`, `together`, `fireworks`, `deepseek`, `xai`, `openrouter`. Anything else — GitHub Copilot, Cline-routed endpoints, self-hosted LiteLLM/vLLM gateways — uses `provider: "custom"` with `provider_id` + `base_url` (no enum churn). Set `model.routing_strategy` to `cost`, `latency`, `quality`, or `round_robin` for platform-level optimisation.
+ADEF supports 16 providers out of the box: `openai`, `anthropic`, `google`, `vertex_ai`, `mistral`, `cohere`, `groq`, `ollama`, `azure_openai`, `bedrock`, `huggingface`, `together`, `fireworks`, `deepseek`, `xai`, `openrouter`. Anything else — GitHub Copilot, Cline-routed endpoints, self-hosted LiteLLM/vLLM gateways — uses `provider: "custom"` with `provider_id` + `base_url` (no enum churn). Set `model.routing_strategy` to `cost`, `latency`, `quality`, or `round_robin` for platform-level optimisation.
 
 ## Extensibility, tooling, and citation
 
 - **Extend without forking.** Open extension points (providers, capabilities, condition languages, vault providers, memory backends, tool protocols) live in community [`registries/`](registries/) with IANA-style registration policies. Add an identifier by pull request; no schema version bump. The schema enums are just a *recommended subset*. See [SPECIFICATION §X](SPECIFICATION.md).
-- **Verify conformance.** Self-certify per level and direction against the public test suite and publish a machine-readable report at `/.well-known/aaif-conformance.json`. See [CONFORMANCE.md](CONFORMANCE.md).
-- **Prove portability.** The reference `aaif` package converts agents to and from OpenAI Assistants, with one-way exporters for LangGraph / CrewAI / AutoGen.
+- **Verify conformance.** Self-certify per level and direction against the public test suite and publish a machine-readable report at `/.well-known/adef-conformance.json`. See [CONFORMANCE.md](CONFORMANCE.md).
+- **Convert.** The reference `adef` package has one-way starter exporters for LangGraph, CrewAI and AutoGen. They map the fields with a direct equivalent and list the rest. A two-way converter for OpenAI Assistants is kept for saved objects only; OpenAI shut that API down on 2026-08-26.
 - **Cite it.** [`CITATION.cff`](CITATION.cff) + a Zenodo DOI.
 - **Report issues safely.** [SECURITY.md](SECURITY.md) defines the threat model and disclosure process.
 
 ```bash
-# validate, convert, import
-PYTHONPATH=tools python -m aaif validate examples/invoice-chaser.json
-PYTHONPATH=tools python -m aaif convert  examples/invoice-chaser.json --target openai_assistant
-PYTHONPATH=tools python -m aaif import   my-assistant.json --source openai_assistant
-python tools/validate.py
+# validate, convert, check an outcome record
+PYTHONPATH=tools python -m adef validate examples/invoice-chaser.json
+PYTHONPATH=tools python -m adef convert  examples/invoice-chaser.json --target langgraph
+PYTHONPATH=tools python -m adef check-outcome examples/outcome-verified.json --definition examples/invoice-chaser.json
+python tools/validate.py --all
 
 # test suites (also run in CI)
 python tools/test_conformance.py   # tests/conformance/ must-pass + must-reject corpus
 python tools/test_registries.py    # registries/ ↔ schema-enum consistency
-python tools/test_roundtrip.py     # OpenAI Assistants round-trip losslessness
+python tools/test_outcomes.py      # outcome verification rules, digests, old names
+python tools/test_roundtrip.py     # legacy OpenAI Assistants converter
 ```
 
 ## Use cases
 
 | Role | Benefit |
 |------|---------|
-| **Platform builders** | Import/export agents across runtimes (LangGraph ↔ CrewAI ↔ AutoGen) without re-writing |
+| **Platform builders** | One import/export format to map to, instead of one per framework |
 | **Enterprise teams** | Enforce compliance (`data_residency`, PII handling, audit log) declaratively |
 | **DevOps / MLOps** | CI/CD gates using `evaluation.test_cases[]` and LLM-as-judge scoring |
 | **Developers** | Share and reuse agents from a common library with full context |
@@ -110,8 +109,8 @@ python tools/test_roundtrip.py     # OpenAI Assistants round-trip losslessness
 
 | File | Description |
 |------|-------------|
-| [SPECIFICATION.md](SPECIFICATION.md) | Full specification: terminology (RFC 2119), field dictionary, topology, conditions (§V), extension registries (§X), conformance (§Y), references (§Z) |
-| [WHITEPAPER.md](WHITEPAPER.md) | Publication essay — the case for a portable agent standard and readiness assessment |
+| [SPECIFICATION.md](SPECIFICATION.md) | Full specification: terminology (RFC 2119), field dictionary, topology, conditions (§V), extension registries (§X), conformance (§Y), outcome verification (§AA), old names (§AB), references (§Z) |
+| [WHITEPAPER.md](WHITEPAPER.md) | Essay on the case for a portable agent format, with a readiness assessment |
 | [ABSTRACT.md](ABSTRACT.md) | Structured abstract for registry submission, IETF I-D, and citation |
 | [CONFORMANCE.md](CONFORMANCE.md) | How to self-certify a platform and publish a conformance report |
 | [SECURITY.md](SECURITY.md) | Threat model and vulnerability disclosure policy |
@@ -121,35 +120,39 @@ python tools/test_roundtrip.py     # OpenAI Assistants round-trip losslessness
 | [ADOPTERS.md](ADOPTERS.md) | Self-service adopter and implementation registry |
 | [schema/conformance-report.schema.json](schema/conformance-report.schema.json) | JSON Schema — platform conformance self-certification report |
 | [schema/platform-manifest.schema.json](schema/platform-manifest.schema.json) | JSON Schema — platform capability manifest |
-| [schema/agent.schema.json](schema/agent.schema.json) | JSON Schema (draft 2020-12) — agent definition (sc_version 3.4.0) |
-| [schema/agent-state.schema.json](schema/agent-state.schema.json) | JSON Schema (draft 2020-12) — agent state checkpoint (sc_version 3.4.0) |
-| [context.jsonld](context.jsonld) | JSON-LD context mapping all AAIF terms to URIs (schema.org, PROV-O, Dublin Core, AAIF vocab) |
+| [schema/agent.schema.json](schema/agent.schema.json) | JSON Schema (draft 2020-12) — agent definition |
+| [schema/agent-state.schema.json](schema/agent-state.schema.json) | JSON Schema (draft 2020-12) — agent state checkpoint |
+| [schema/outcome-verification.schema.json](schema/outcome-verification.schema.json) | JSON Schema (draft 2020-12) — outcome verification record |
+| [context.jsonld](context.jsonld) | JSON-LD context mapping all ADEF terms to URIs (schema.org, PROV-O, Dublin Core, ADEF vocab) |
 | [examples/invoice-chaser.json](examples/invoice-chaser.json) | Worker agent: AR automation with MCP tool, Redis + Postgres memory, EU compliance |
 | [examples/research-summarizer.json](examples/research-summarizer.json) | Worker agent: web research with multi-provider fallbacks, Qdrant vector memory, evaluation |
 | [examples/orchestrator-pipeline.json](examples/orchestrator-pipeline.json) | Orchestrator: sequential 4-agent BI pipeline with human-in-the-loop |
 | [examples/code-review-swarm.json](examples/code-review-swarm.json) | Orchestrator: parallel 3-reviewer swarm with consensus + synthesizer |
 | [examples/invoice-chaser-checkpoint.json](examples/invoice-chaser-checkpoint.json) | Agent State: Invoice Chaser mid-run checkpoint in `awaiting_approval` status |
-| [tests/conformance/](tests/conformance/) | Normative test corpus: must-pass (`valid/`) and must-reject (`invalid/`) fixtures |
-| [tools/](tools/) | Reference `aaif` Python package, validator, and test suites (conformance, registries, round-trip) |
+| `examples/outcome-*.json` | Outcome records for Invoice Chaser: [verified](examples/outcome-verified.json), [not achieved](examples/outcome-not-achieved.json), [unable to confirm](examples/outcome-unable-to-confirm.json) |
+| [examples/platform-manifest.json](examples/platform-manifest.json), [examples/conformance-report.json](examples/conformance-report.json) | Platform manifest and conformance report of a fictional runtime |
+| [tests/conformance/](tests/conformance/) | Normative test corpus: must-pass (`valid/`) and must-reject (`invalid/`, `invalid-semantic/`) fixtures |
+| [tools/](tools/) | Reference `adef` Python package, validator, and test suites |
 
 ## Validate
 
 ```bash
-python tools/validate.py
+python tools/validate.py --all            # the examples
+python tools/validate.py my-agent.json    # your own files
 ```
 
 ## Quick start: importing an agent
 
 ```python
-import json, jsonschema, requests
+import json, jsonschema
 
-# 1. Load an AAIF definition
+# 1. Load an ADEF definition
 with open("examples/invoice-chaser.json") as f:
     agent_def = json.load(f)
 
 # 2. Validate against the schema
-schema = json.load(open("schema/agent.schema.json"))
-jsonschema.validate(agent_def, schema)
+with open("schema/agent.schema.json") as f:
+    jsonschema.validate(agent_def, json.load(f))
 
 # 3. Extract what your platform needs
 agent = agent_def["agent"]
@@ -172,13 +175,13 @@ runtime_timeout = agent.get("runtime", {}).get("timeout_seconds", 120)
 | **Enterprise** | Observable + compliance declared + audit log + signature |
 | **Stateful** *(advanced)* | Enterprise + `required_capabilities[]` declared + `state.checkpoint` capability + Agent State checkpoints supported |
 
-> **Pick a target, don't climb to the top.** Most of AAIF's value lands at **Portable → Enterprise** (all expressible in `agent.schema.json`). **Stateful** is a separate advanced tier covering v3 live state, migration, and streaming handoff — adopt it only when live pause/resume or cross-runtime migration is an actual requirement. See [SPECIFICATION §M](SPECIFICATION.md).
+> **Pick a target, don't climb to the top.** Most of ADEF's value lands at **Portable → Enterprise** (all expressible in `agent.schema.json`). **Stateful** is a separate advanced tier covering v3 live state, migration, and streaming handoff — adopt it only when live pause/resume or cross-runtime migration is an actual requirement. See [SPECIFICATION §M](SPECIFICATION.md).
 
 ## Companion standards
 
 | Standard | What it adds |
 |----------|-------------|
 | [ACPM — SC-014](https://github.com/Observalytics-SL/acpm) | Capability profiles: what an agent, platform, tool, or model *offers* — trust, cost, SLA, delegation |
-| [AREG — SC-013](https://github.com/Observalytics-SL/areg) | Agent registry: how to publish and discover AAIF agents |
+| [AREG — SC-013](https://github.com/Observalytics-SL/areg) | Agent registry: how to publish and discover ADEF agents |
 
 *Licensed CC BY 4.0 — part of [Schema Commons](https://github.com/Observalytics-SL).*

@@ -1,5 +1,5 @@
 {
-  "registry": "aaif-model-providers",
+  "registry": "adef-model-providers",
   "sc_standard": "SC-006",
   "description": "Canonical registry of LLM provider identifiers for model.provider. The agent.schema.json enum carries a recommended subset; this registry is the authoritative living list. Vendors add entries here via pull request (see registries/README.md) WITHOUT requiring a schema version bump. Identifiers not yet registered MUST be expressed as model.provider='custom' with model.provider_id set.",
   "registration_policy": "Specification Required (a public, stable provider API endpoint or docs URL).",

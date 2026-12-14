@@ -1,32 +1,43 @@
 """
-aaif — AAIF (SC-006) Python Reference Implementation
+adef — ADEF (SC-006) Python Reference Implementation
 =====================================================
-Load, validate, and convert Autonomous Agent Interchange Format documents.
+Load, validate, and convert Agent Definition and Exchange Format documents.
 
 Quick start
 -----------
-    from aaif import load, validate
+    from adef import load, validate
 
     agent = load("my-agent.json")          # loads + validates
     errors = validate({"sc_standard": "SC-006", ...})  # returns list of error strings
 
 Converters (stub implementations — wire up your own runtime):
-    from aaif.converters import to_langgraph, to_crewai
+    from adef.converters import to_langgraph, to_crewai
 
     graph_config  = to_langgraph(agent)
     crew_config   = to_crewai(agent)
 
+Outcome verification (SPECIFICATION §AA):
+    from adef.outcomes import check_record
+
+    problems = check_record(record, definition=agent)
+
 CLI
 ---
-    python -m aaif validate my-agent.json
-    python -m aaif convert  my-agent.json --target langgraph
-    python -m aaif info     my-agent.json
+    python -m adef validate my-agent.json
+    python -m adef convert  my-agent.json --target langgraph
+    python -m adef info     my-agent.json
+    python -m adef check-outcome record.json --definition my-agent.json
+
+The package was called `aaif` up to 3.4; `import aaif` still works in 3.x.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
+
+from . import outcomes
 
 _SCHEMA_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
@@ -54,65 +65,93 @@ def _get_schemas() -> dict[str, dict]:
     return _schemas
 
 
+_UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
+
+
+def _format_checker():
+    """Enforce the two formats ADEF relies on, without extra dependencies."""
+    from jsonschema import FormatChecker  # type: ignore
+    checker = FormatChecker(formats=())
+    checker.checkers = {
+        "uuid": (lambda v: not isinstance(v, str) or bool(_UUID.fullmatch(v)), ()),
+        "date-time": (lambda v: not isinstance(v, str) or outcomes.parse_time(v) is not None, ()),
+    }
+    return checker
+
+
 # ── public API ─────────────────────────────────────────────────────────────
 
-def validate(data: dict[str, Any]) -> list[str]:
+def validate(data: dict[str, Any], strict_formats: bool = False) -> list[str]:
     """
-    Validate *data* against the appropriate AAIF schema.
+    Validate *data* against the appropriate ADEF schema.
 
     Returns a list of human-readable error strings.
     An empty list means the document is valid.
 
-    The schema is selected by the 'x-sc-schema' key in *data*.
-    If not present, the first schema alphabetically is used.
+    The schema is selected by the 'x-sc-schema' key in *data*; without it, the
+    agent definition schema is used. Outcome contracts and outcome verification
+    records are also checked against the rules of SPECIFICATION §AA.5 that can
+    be decided from the document alone.
+
+    strict_formats: also enforce `format: uuid` and `format: date-time`.
+    JSON Schema treats formats as annotations, so this is off by default and
+    documents accepted by 3.4 stay accepted.
     """
+    errors = schema_errors(data, strict_formats)
+    if errors:
+        return errors
+    name = _schema_name(data)
+    if name == "agent.schema.json":
+        return outcomes.check_contracts(data)
+    if name == "outcome-verification.schema.json":
+        return outcomes.check_record(data)
+    return []
+
+
+def _schema_name(data: dict[str, Any]) -> str:
+    # Default to the agent definition, the primary document type. Do NOT rely on
+    # alphabetical order: sibling schemas (agent-state) would shadow it.
+    return data.get(X_SC_SCHEMA_KEY, "agent.schema.json")
+
+
+def schema_errors(data: dict[str, Any], strict_formats: bool = False) -> list[str]:
+    """Errors from JSON Schema alone, without the rules of SPECIFICATION §AA.5."""
     schemas = _get_schemas()
     if not schemas:
         raise RuntimeError(
             f"No *.schema.json files found in {_SCHEMA_DIR}. "
-            "Run this from the repo root or install the aaif package properly."
+            "Run this from the repo root or install the adef package properly."
         )
-
-    schema_name = data.get(X_SC_SCHEMA_KEY)
-    if schema_name is None:
-        # Default to the agent definition schema (the primary document type);
-        # fall back to the first available only if it is absent. Do NOT rely on
-        # alphabetical order — sibling schema files (agent-state, conformance-report)
-        # would otherwise shadow the agent schema.
-        schema_name = (
-            "agent.schema.json" if "agent.schema.json" in schemas
-            else sorted(schemas.keys())[0]
-        )
+    schema_name = _schema_name(data)
     if schema_name not in schemas:
-        return [f"Schema '{schema_name}' not found. Available: {list(schemas.keys())}"]
+        return [f"Schema '{schema_name}' not found. Available: {sorted(schemas)}"]
 
-    schema = schemas[schema_name]
     cleaned = {k: v for k, v in data.items() if k not in (X_SC_SCHEMA_KEY, _COMMENT_KEY)}
 
     try:
         from jsonschema import Draft202012Validator  # type: ignore
-        validator = Draft202012Validator(schema)
-        errors = sorted(validator.iter_errors(cleaned), key=lambda e: list(e.path))
-        return [f"{list(e.path)}: {e.message}" for e in errors]
     except ImportError:
-        # Minimal fallback without jsonschema package
-        missing = []
-        if "sc_standard" not in cleaned:
-            missing.append("Missing required field: sc_standard")
-        if "agent" in cleaned:
-            agent = cleaned["agent"]
-            if not isinstance(agent, dict):
-                missing.append("'agent' must be an object")
-            else:
-                for req in ("name", "goal"):
-                    if req not in agent:
-                        missing.append(f"Missing required field: agent.{req}")
-        return missing
+        return _minimal_errors(cleaned, schemas[schema_name])
+    validator = Draft202012Validator(
+        schemas[schema_name], format_checker=_format_checker() if strict_formats else None)
+    errors = sorted(validator.iter_errors(cleaned), key=lambda e: [str(p) for p in e.path])
+    return [f"{list(e.path)}: {e.message}" for e in errors]
+
+
+def _minimal_errors(data: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    """Required root fields only, for use without the jsonschema package."""
+    missing = [f"Missing required field: {key}" for key in schema["required"] if key not in data]
+    if "agent" in data:
+        if not isinstance(data["agent"], dict):
+            return missing + ["'agent' must be an object"]
+        missing += [f"Missing required field: agent.{key}" for key in ("name", "goal")
+                    if key not in data["agent"]]
+    return missing
 
 
 def load(path: str) -> dict[str, Any]:
     """
-    Load an AAIF document from *path*, validate it, and return the parsed dict.
+    Load an ADEF document from *path*, validate it, and return the parsed dict.
 
     Raises ValueError if validation fails.
     Raises FileNotFoundError if the file does not exist.
@@ -122,20 +161,20 @@ def load(path: str) -> dict[str, Any]:
     errors = validate(data)
     if errors:
         lines = "\n  ".join(errors)
-        raise ValueError(f"AAIF validation failed for {path}:\n  {lines}")
+        raise ValueError(f"ADEF validation failed for {path}:\n  {lines}")
     return data
 
 
 def loads(text: str) -> dict[str, Any]:
     """
-    Load and validate an AAIF document from a JSON string.
+    Load and validate an ADEF document from a JSON string.
     Raises ValueError if validation fails.
     """
     data = json.loads(text)
     errors = validate(data)
     if errors:
         lines = "\n  ".join(errors)
-        raise ValueError(f"AAIF validation failed:\n  {lines}")
+        raise ValueError(f"ADEF validation failed:\n  {lines}")
     return data
 
 

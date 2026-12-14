@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/Observalytics-SL/aaif/main/registries/registry.schema.json",
-  "title": "AAIF Extension Registry",
-  "description": "Meta-schema every AAIF registry file in this directory validates against. A registry is a community-maintained, machine-readable list of allowed identifiers for one open extension point (providers, capabilities, condition languages, vault providers, memory backends, tool protocols). It lets the ecosystem grow without forking the core schema. See registries/README.md and SPECIFICATION §X.",
+  "title": "ADEF Extension Registry",
+  "description": "Meta-schema every ADEF registry file in this directory validates against. A registry is a community-maintained, machine-readable list of allowed identifiers for one open extension point (providers, capabilities, condition languages, vault providers, memory backends, tool protocols). It lets the ecosystem grow without forking the core schema. See registries/README.md and SPECIFICATION §X.",
   "x-sc-standard": "SC-006",
   "type": "object",
   "additionalProperties": false,
   "required": ["registry", "sc_standard", "description", "registration_policy", "entries"],
   "properties": {
-    "registry": { "type": "string", "pattern": "^aaif-[a-z0-9-]+$", "description": "Registry identifier." },
+    "registry": { "type": "string", "pattern": "^(adef|aaif)-[a-z0-9-]+$", "description": "Registry identifier. The 'aaif-' prefix is the deprecated pre-3.5 form (SPECIFICATION §AB)." },
     "sc_standard": { "const": "SC-006" },
     "description": { "type": "string" },
     "registration_policy": {
@@ -23,7 +23,7 @@
         "type": "object",
         "required": ["id", "status"],
         "properties": {
-          "id": { "type": "string", "minLength": 1, "description": "The registered identifier (the value that appears in AAIF documents)." },
+          "id": { "type": "string", "minLength": 1, "description": "The registered identifier (the value that appears in ADEF documents)." },
           "status": {
             "type": "string",
             "enum": ["standard", "provisional", "deprecated", "reserved"],

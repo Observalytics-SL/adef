@@ -1,22 +1,22 @@
 {
   "x-sc-schema": "agent.schema.json",
   "sc_standard": "SC-006",
-  "sc_version": "2.1.0",
-  "agent_id": "a1b2c3d4-0001-4000-8000-invoice000001",
+  "sc_version": "3.5.0",
+  "agent_id": "a1b2c3d4-0001-4000-8000-000000000001",
   "status": "active",
   "tags": ["finance", "accounts-receivable", "email", "automation"],
   "agent": {
     "name": "Invoice Chaser",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "Politely follows up on overdue invoices and drafts reminder emails without damaging customer relationships.",
     "goal": "Reduce days-sales-outstanding by chasing overdue invoices, sending one reminder per invoice per week.",
     "instructions": "You are a courteous accounts-receivable assistant for Rivera Consulting. Identify overdue invoices, draft a personalised but firm reminder email for each one, and record the outcome. Never threaten legal action — always offer a payment link and a named contact for disputes. Use UK English. Sign off as 'The Accounts Team'.",
     "skills": ["email", "accounting", "invoice-management", "customer-communication"],
     "model": {
       "provider": "anthropic",
-      "preferred": "claude-haiku-3-5",
+      "preferred": "claude-haiku-5-5",
       "fallbacks": [
-        { "provider": "openai",    "model": "gpt-4o-mini",            "max_cost_usd_per_1k_tokens": 0.002 },
+        { "provider": "openai",    "model": "gpt-6-luna",            "max_cost_usd_per_1k_tokens": 0.002 },
         { "provider": "groq",      "model": "llama-3.3-70b-versatile", "max_cost_usd_per_1k_tokens": 0.001 },
         { "provider": "ollama",    "model": "llama3.2" }
       ],
@@ -132,6 +132,24 @@
       "Never mention specific invoice amounts in the email subject line.",
       "Do not send emails outside 08:00–18:00 UTC Monday–Friday."
     ],
+    "outcome_contracts": [
+      {
+        "id": "reminders-accepted",
+        "expected_outcome": "For every overdue, undisputed invoice in scope that had no reminder in the past seven days, the customer's mail server accepted exactly one reminder.",
+        "source": "mail-gateway-delivery-log",
+        "source_type": "independent_monitor",
+        "method": "Compare the invoices selected by the accounting system for this run with the gateway's delivery records for the run's time span, matched on invoice number.",
+        "window": { "opens_after_seconds": 900, "closes_after_seconds": 604800 }
+      },
+      {
+        "id": "invoices-settled-or-answered",
+        "expected_outcome": "Every invoice reminded in this run has been paid, or the customer has replied, within 14 days of the run.",
+        "source": "accounting-ledger",
+        "source_type": "target_system",
+        "method": "Read the payment status and correspondence entries of each reminded invoice directly from the ledger, not through the agent's tools.",
+        "window": { "opens_after_seconds": 1209600, "closes_after_seconds": 2592000 }
+      }
+    ],
     "io": {
       "input_schema": {
         "type": "object",
@@ -183,7 +201,7 @@
       "metrics":   true
     },
     "evaluation": {
-      "judge_model": "claude-opus-4-5",
+      "judge_model": "claude-opus-5-5",
       "metrics": [
         { "name": "task_completion",  "threshold": 0.95 },
         { "name": "faithfulness",     "threshold": 0.90 },
@@ -211,7 +229,7 @@
     "authored_by":     "alex.rivera",
     "source_platform": "Open WebUI",
     "created_at":      "2026-06-09T08:00:00Z",
-    "updated_at":      "2026-06-10T10:00:00Z",
+    "updated_at":      "2026-12-04T10:00:00Z",
     "license":         "proprietary",
     "sc_refs":         ["SC-005"]
   }

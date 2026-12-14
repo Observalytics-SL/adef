@@ -1,77 +1,58 @@
 #!/usr/bin/env python3
-"""Validate AAIF examples against the JSON Schema definitions."""
+"""
+Validate ADEF documents.
 
+    python tools/validate.py                 validate everything in examples/
+    python tools/validate.py --all           the same, spelled out
+    python tools/validate.py my-agent.json   validate the given files
+
+The schema is taken from the document's 'x-sc-schema' key; without it, the
+agent definition schema is used. UUID and date-time formats are enforced.
+"""
+from __future__ import annotations
+
+import argparse
 import json
 import sys
 from pathlib import Path
 
 try:
-    import jsonschema
-    from jsonschema import Draft202012Validator
+    import jsonschema  # noqa: F401
 except ImportError:
     sys.exit("Install jsonschema first:  pip install jsonschema")
 
-REPO_ROOT = Path(__file__).parent.parent
-SCHEMA_DIR = REPO_ROOT / "schema"
-EXAMPLES_DIR = REPO_ROOT / "examples"
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
 
-STRIP_KEYS = {"x-sc-schema", "_comment", "_proposal_status"}
-
-
-def load_schemas():
-    schemas = {}
-    for path in sorted(SCHEMA_DIR.glob("*.json")):
-        with path.open() as f:
-            s = json.load(f)
-        schemas[path.name] = (s, path)
-    return schemas
+from adef import validate  # noqa: E402
 
 
-def pick_schema(example: dict, schemas: dict):
-    key = example.get("x-sc-schema")
-    if key:
-        name = Path(key).name
-        if name in schemas:
-            return schemas[name]
-    # Fall back to first schema alphabetically
-    return next(iter(schemas.values()))
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate ADEF documents")
+    parser.add_argument("files", nargs="*", type=Path, help="Files to validate (default: examples/)")
+    parser.add_argument("--all", action="store_true", help="Validate everything in examples/")
+    args = parser.parse_args()
 
+    files = list(args.files)
+    if args.all or not files:
+        files += sorted((ROOT / "examples").glob("*.json"))
+    if not files:
+        print("No files to validate")
+        return 1
 
-def validate_example(path: Path, schemas: dict):
-    with path.open() as f:
-        raw = json.load(f)
-    schema_tuple = pick_schema(raw, schemas)
-    schema_def, schema_path = schema_tuple
-    instance = {k: v for k, v in raw.items() if k not in STRIP_KEYS}
-    try:
-        Draft202012Validator(schema_def).validate(instance)
-        print(f"  PASS  {path.name}  ({schema_path.name})")
-        return True
-    except jsonschema.ValidationError as e:
-        print(f"  FAIL  {path.name}: {e.message}")
-        return False
+    failed = 0
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        errors = validate(data, strict_formats=True)
+        schema = data.get("x-sc-schema", "agent.schema.json")
+        print(f"  {'FAIL' if errors else 'PASS'}  {path.name}  ({schema})")
+        for error in errors:
+            print(f"        {error}")
+        failed += bool(errors)
 
-
-def main():
-    schemas = load_schemas()
-    if not schemas:
-        sys.exit(f"No schemas found in {SCHEMA_DIR}")
-
-    examples = sorted(EXAMPLES_DIR.glob("*.json"))
-    if not examples:
-        sys.exit(f"No examples found in {EXAMPLES_DIR}")
-
-    passed = failed = 0
-    for ex in examples:
-        if validate_example(ex, schemas):
-            passed += 1
-        else:
-            failed += 1
-
-    print(f"\n{passed} valid, {failed} failed")
-    if failed:
-        sys.exit(1)
+    print(f"\n{len(files) - failed} valid, {failed} failed")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

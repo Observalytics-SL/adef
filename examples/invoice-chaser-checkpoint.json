@@ -2,9 +2,9 @@
   "x-sc-schema": "agent-state.schema.json",
   "sc_standard": "SC-006",
   "sc_version": "3.0.0",
-  "state_id": "d7e8f9a0-1234-4000-8000-state0000001",
-  "agent_id": "a1b2c3d4-0001-4000-8000-invoice000001",
-  "run_id": "e8f9a0b1-5678-4000-8000-run00000001",
+  "state_id": "d7e8f9a0-1234-4000-8000-000000000001",
+  "agent_id": "a1b2c3d4-0001-4000-8000-000000000001",
+  "run_id": "e8f9a0b1-5678-4000-8000-000000000001",
   "agent_version": "1.2.0",
   "checkpoint_at": "2026-06-10T09:17:43Z",
   "status": "awaiting_approval",
@@ -119,6 +119,6 @@
     "source_platform": "Open WebUI",
     "source_runtime_version": "0.6.1",
     "captured_by": "scheduler-service",
-    "checksum": "a3f7c21e88d4b96f1059e3cc2d7a54b8f0e12d3c9a7b6e5f4d3c2b1a0987654"
+    "checksum": "1765587518e7e20827b1b855983ccaef7e21b81e2f843a08cc4bae19aeb87bcd"
   }
 }

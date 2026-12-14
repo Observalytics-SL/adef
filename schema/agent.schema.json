@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemacommons.org/SC-006/agent.schema.json",
-  "title": "AAIF Agent Definition",
-  "description": "Autonomous Agent Interchange Format v2 (SC-006) — a portable, platform-neutral definition of an AI agent for multi-agent LLM platforms. Covers identity, model routing, orchestration topology, tool protocols, memory backends, runtime config, telemetry, evaluation, and compliance. An agent defined here can be imported and executed on any conforming runtime (LangGraph, Open WebUI, CrewAI, AutoGen, custom orchestrators) across any LLM provider.",
+  "title": "ADEF Agent Definition",
+  "description": "Agent Definition and Exchange Format (SC-006) — a portable, platform-neutral definition of an AI agent for multi-agent LLM platforms. Covers identity, model routing, orchestration topology, tool protocols, memory backends, runtime config, telemetry, evaluation, and compliance. An agent defined here can be imported and executed on any conforming runtime (LangGraph, Open WebUI, CrewAI, AutoGen, custom orchestrators) across any LLM provider.",
   "x-sc-standard": "SC-006",
-  "x-sc-version": "3.4.0",
+  "x-sc-version": "3.5.0",
   "type": "object",
   "required": ["sc_standard", "agent"],
   "additionalProperties": false,
@@ -63,8 +63,8 @@
     "sc_version": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
-      "default": "3.4.0",
-      "description": "AAIF schema version this document conforms to."
+      "default": "3.5.0",
+      "description": "ADEF schema version this document conforms to."
     },
     "agent_id": {
       "type": "string",
@@ -96,7 +96,7 @@
         "version": {
           "type": "string",
           "pattern": "^\\d+\\.\\d+\\.\\d+$",
-          "description": "Semantic version of this agent definition (not the AAIF schema version)."
+          "description": "Semantic version of this agent definition (not the ADEF schema version)."
         },
         "description": {
           "type": "string",
@@ -171,7 +171,7 @@
             },
             "preferred": {
               "type": "string",
-              "description": "Preferred model ID in provider's notation (e.g. 'gpt-4o', 'claude-opus-4-5', 'gemini-2.5-pro', 'mistral-large-latest', 'anthropic/claude-opus-4-5' for openrouter)."
+              "description": "Preferred model ID in provider's notation (e.g. 'gpt-5.6-sol', 'claude-opus-5-5', 'gemini-2.5-pro', 'mistral-large-latest', 'anthropic/claude-opus-5-5' for openrouter)."
             },
             "fallbacks": {
               "type": "array",
@@ -409,7 +409,7 @@
               },
               "endpoint": {
                 "type": "string",
-                "description": "URI for http/openapi tools, or 'mcp://<server>/<resource>' for MCP tools."
+                "description": "URL for http/openapi tools. For MCP tools, the URL of a Streamable HTTP endpoint, or 'mcp://<server-name>' naming a server configured on the importing platform (SPECIFICATION §G)."
               },
               "auth": {
                 "type": "object",
@@ -543,6 +543,62 @@
           "description": "Hard rules and guardrails. Runtimes MUST enforce these; dropping a constraint is a conformance violation. These are injected into the system prompt and enforced at the platform level.",
           "items": { "type": "string" },
           "minItems": 0
+        },
+
+        "outcome_contracts": {
+          "type": "array",
+          "description": "Results this agent is meant to bring about in the outside world, declared before any run, with the source and method an independent verifier uses to check them. Optional. Changing a contract requires a new agent.version. See SPECIFICATION §AA and outcome-verification.schema.json.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "expected_outcome", "source", "source_type", "method"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Identifier of this contract, unique within the agent. Outcome verification records refer to it as contract_id."
+              },
+              "expected_outcome": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The state of the world that should hold if the run achieved its purpose, phrased so that a check can say yes or no."
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Stable name of the system, service or role to consult. Evidence refers to it by the same value."
+              },
+              "source_type": {
+                "type": "string",
+                "enum": ["target_system", "independent_monitor", "third_party", "human"],
+                "description": "Kind of source. 'agent_output' is deliberately not allowed: the agent cannot be named in advance as the judge of its own work."
+              },
+              "method": {
+                "type": "string",
+                "minLength": 1,
+                "description": "How the source is checked, precisely enough for someone else to repeat it."
+              },
+              "window": {
+                "type": "object",
+                "description": "Period in which a check of this outcome is meaningful, in seconds after the run ends. Before it opens, the outcome may simply not have happened yet, so its absence proves nothing; after it closes, the source can no longer be relied on.",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "opens_after_seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Seconds after the run ends before which an absent outcome says nothing."
+                  },
+                  "closes_after_seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Seconds after the run ends after which the source can no longer be relied on for this outcome. Omit if it never expires."
+                  }
+                }
+              }
+            }
+          }
         },
 
         "io": {
@@ -723,7 +779,7 @@
           "properties": {
             "judge_model": {
               "type": "string",
-              "description": "Model ID used as the LLM-as-judge evaluator (e.g. 'gpt-4o', 'claude-opus-4-5'). Should be equal or stronger than the agent model."
+              "description": "Model ID used as the LLM-as-judge evaluator (e.g. 'gpt-5.6-sol', 'claude-opus-5-5'). Should be equal or stronger than the agent model."
             },
             "metrics": {
               "type": "array",

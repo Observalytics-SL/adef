@@ -1,0 +1,20 @@
+{
+  "x-sc-schema": "agent.schema.json",
+  "_comment": "A contract without a method cannot be checked.",
+  "sc_standard": "SC-006",
+  "sc_version": "3.5.0",
+  "agent_id": "f0000001-0000-4000-8000-000000000001",
+  "agent": {
+    "name": "Ticket Agent",
+    "version": "1.0.0",
+    "goal": "Resolve support tickets.",
+    "outcome_contracts": [
+      {
+        "id": "ticket-closed",
+        "expected_outcome": "The ticket is closed.",
+        "source": "ticket-system",
+        "source_type": "target_system"
+      }
+    ]
+  }
+}

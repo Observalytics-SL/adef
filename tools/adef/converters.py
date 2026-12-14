@@ -1,28 +1,30 @@
 """
-aaif.converters — Stub converters from AAIF to popular agent frameworks.
+adef.converters — Stub converters from ADEF to popular agent frameworks.
 
-Each converter takes a validated AAIF dict (from aaif.load or aaif.loads) and
+Each converter takes a validated ADEF dict (from adef.load or adef.loads) and
 returns a framework-specific configuration dict.  These are reference stubs —
 they map the fields that have direct equivalents and surface unmappable fields
 in an 'unmapped' key so integrators know what still needs manual wiring.
 
 Supported targets:
-  - langgraph        : LangGraph StateGraph configuration            (AAIF -> framework)
-  - crewai           : CrewAI Crew + Agent configuration             (AAIF -> framework)
-  - autogen          : Microsoft AutoGen AssistantAgent configuration (AAIF -> framework)
-  - openai_assistant : OpenAI Assistants API object — BIDIRECTIONAL    (AAIF <-> framework)
+  - langgraph        : LangGraph StateGraph configuration            (ADEF -> framework)
+  - crewai           : CrewAI Crew + Agent configuration             (ADEF -> framework)
+  - autogen          : Microsoft AutoGen AssistantAgent configuration (ADEF -> framework)
+  - openai_assistant : OpenAI Assistants API object — LEGACY          (ADEF <-> framework)
 
-The OpenAI Assistants converter is bidirectional and round-trip tested
-(`tools/test_roundtrip.py`): for the Core+Tooled field set,
-    from_openai_assistant(to_openai_assistant(agent)) == agent
-holds. Fields with no Assistants equivalent (goal, provider, response_format
-nuance, non-function tool protocols) are carried losslessly in the assistant's
-`metadata["x-aaif"]` extension slot so nothing is dropped on the round trip.
+OpenAI shut the Assistants API down on 2026-08-26, so the openai_assistant
+converter no longer targets a live service. It is kept for importing assistant
+objects exported before that date. It converts both ways, and
+`tools/test_roundtrip.py` guards it against regressions: name, goal,
+instructions, model selection, response format and tools survive the trip, the
+ones without an Assistants field in `metadata["x-adef"]`. The other sections
+(orchestration, memory, compliance, outcome contracts and so on) do not, and
+are reported in 'unmapped'.
 
-Each AAIF->framework function returns:
+Each ADEF->framework function returns:
   {
     "config": { ... },            # Framework-specific config
-    "unmapped": { ... },          # AAIF fields with no direct equivalent
+    "unmapped": { ... },          # ADEF fields with no direct equivalent
     "warnings": [ "..." ],        # Non-fatal mapping notes
   }
 """
@@ -36,8 +38,8 @@ from typing import Any
 
 def _model_name(model: dict) -> str:
     provider = model.get("provider", "")
-    preferred = model.get("preferred", "gpt-4o")
-    if provider and "/" not in preferred:
+    preferred = model.get("preferred", "")
+    if provider and preferred and "/" not in preferred:
         return f"{provider}/{preferred}"
     return preferred
 
@@ -46,7 +48,7 @@ def _model_name(model: dict) -> str:
 
 def to_langgraph(data: dict[str, Any]) -> dict[str, Any]:
     """
-    Convert an AAIF agent definition to a LangGraph StateGraph configuration.
+    Convert an ADEF agent definition to a LangGraph StateGraph configuration.
 
     Returns a dict with keys:
       config.graph_name       — agent.name
@@ -100,7 +102,7 @@ def to_langgraph(data: dict[str, Any]) -> dict[str, Any]:
         unmapped["orchestration"] = orch
         warnings.append(
             "orchestration block must be manually wired as a LangGraph multi-agent graph. "
-            "See AAIF §E for topology patterns."
+            "See ADEF §E for topology patterns."
         )
     if agent.get("compliance"):
         unmapped["compliance"] = agent["compliance"]
@@ -118,7 +120,7 @@ def to_langgraph(data: dict[str, Any]) -> dict[str, Any]:
 
 def to_crewai(data: dict[str, Any]) -> dict[str, Any]:
     """
-    Convert an AAIF agent definition to a CrewAI Crew + Agent configuration.
+    Convert an ADEF agent definition to a CrewAI Crew + Agent configuration.
 
     Returns a dict with keys:
       config.agent   — CrewAI Agent constructor kwargs
@@ -193,21 +195,21 @@ def to_crewai(data: dict[str, Any]) -> dict[str, Any]:
 
 def to_autogen(data: dict[str, Any]) -> dict[str, Any]:
     """
-    Convert an AAIF agent definition to a Microsoft AutoGen AssistantAgent
+    Convert an ADEF agent definition to a Microsoft AutoGen AssistantAgent
     configuration dict.
     """
     agent = data.get("agent", {})
     model = agent.get("model", {})
 
     llm_config: dict[str, Any] = {
-        "model": model.get("preferred", "gpt-4o"),
+        "model": model.get("preferred", ""),
         "api_type": model.get("provider", "openai"),
     }
     if model.get("params", {}).get("temperature") is not None:
         llm_config["temperature"] = model["params"]["temperature"]
 
     config: dict[str, Any] = {
-        "name": agent.get("name", "aaif_agent"),
+        "name": agent.get("name", "adef_agent"),
         "system_message": agent.get("instructions", ""),
         "llm_config": llm_config,
         "human_input_mode": (
@@ -237,32 +239,33 @@ def to_autogen(data: dict[str, Any]) -> dict[str, Any]:
     return {"config": config, "unmapped": unmapped, "warnings": warnings}
 
 
-# ── OpenAI Assistants (BIDIRECTIONAL, round-trip tested) ─────────────────────
+# ── OpenAI Assistants (LEGACY: API shut down 2026-08-26) ────────────────────
 
-# AAIF model.response_format  <->  OpenAI Assistants response_format
-_RF_AAIF_TO_OPENAI = {
+# ADEF model.response_format  <->  OpenAI Assistants response_format
+_RF_ADEF_TO_OPENAI = {
     "text": "auto",
     "markdown": "auto",
     "json": {"type": "json_object"},
     "json_schema": {"type": "json_schema"},
 }
 
-# Extension slot used to carry AAIF fields that have no native Assistants home,
-# so the round trip is lossless. OpenAI metadata values must be strings.
-_AAIF_META_KEY = "x-aaif"
+# Extension slot used to carry ADEF fields that have no native Assistants home,
+# so they survive the round trip. OpenAI metadata values must be strings.
+_ADEF_META_KEY = "x-adef"
+_OLD_META_KEY = "x-aaif"  # written by versions up to 3.4; still read in 3.x
 
 
 def to_openai_assistant(data: dict[str, Any]) -> dict[str, Any]:
     """
-    Convert an AAIF agent definition to an OpenAI Assistants API object.
+    Convert an ADEF agent definition to an OpenAI Assistants API object.
 
     Direct maps: name, instructions, model.preferred, temperature, top_p,
     response_format, and 'function'-protocol tools (-> {"type":"function",...}).
 
     Anything without a native Assistants field (goal, provider, sc metadata,
     the precise response_format, and non-function tool protocols) is preserved
-    in metadata["x-aaif"] so from_openai_assistant() can reconstruct the
-    original AAIF document exactly.
+    in metadata["x-adef"] so from_openai_assistant() can restore it. Sections
+    listed in 'unmapped' are not carried.
     """
     agent = data.get("agent", {})
     model = agent.get("model", {})
@@ -285,7 +288,7 @@ def to_openai_assistant(data: dict[str, Any]) -> dict[str, Any]:
             carried_tools.append(tool)
             warnings.append(
                 f"tool '{tool.get('name')}' uses protocol '{tool.get('protocol')}', which the "
-                "Assistants API cannot execute natively; carried in metadata['x-aaif'] for round-trip."
+                "Assistants API cannot execute natively; carried in metadata['x-adef'] for round-trip."
             )
 
     config: dict[str, Any] = {"name": agent.get("name")}
@@ -301,8 +304,8 @@ def to_openai_assistant(data: dict[str, Any]) -> dict[str, Any]:
         config["tools"] = assistant_tools
 
     rf = model.get("response_format")
-    if rf in _RF_AAIF_TO_OPENAI and rf != "text":
-        mapped = _RF_AAIF_TO_OPENAI[rf]
+    if rf in _RF_ADEF_TO_OPENAI and rf != "text":
+        mapped = _RF_ADEF_TO_OPENAI[rf]
         if rf == "json_schema" and agent.get("io", {}).get("output_schema"):
             mapped = {"type": "json_schema",
                       "json_schema": {"name": "output", "schema": agent["io"]["output_schema"]}}
@@ -324,10 +327,11 @@ def to_openai_assistant(data: dict[str, Any]) -> dict[str, Any]:
         carry["agent"]["response_format"] = rf
     if carried_tools:
         carry["agent"]["nonfunction_tools"] = carried_tools
-    config["metadata"] = {_AAIF_META_KEY: json.dumps(carry, separators=(",", ":"))}
+    config["metadata"] = {_ADEF_META_KEY: json.dumps(carry, separators=(",", ":"))}
 
     unmapped: dict[str, Any] = {}
-    for k in ("orchestration", "memory", "compliance", "telemetry", "evaluation", "context", "events"):
+    for k in ("orchestration", "memory", "compliance", "telemetry", "evaluation", "context", "events",
+              "constraints", "outcome_contracts"):
         if agent.get(k):
             unmapped[k] = agent[k]
     if model.get("fallbacks"):
@@ -339,18 +343,19 @@ def to_openai_assistant(data: dict[str, Any]) -> dict[str, Any]:
 
 def from_openai_assistant(assistant: dict[str, Any]) -> dict[str, Any]:
     """
-    Convert an OpenAI Assistants API object back into an AAIF agent definition.
+    Convert an OpenAI Assistants API object back into an ADEF agent definition.
 
-    If the assistant carries a metadata['x-aaif'] payload (as produced by
-    to_openai_assistant), the AAIF-specific fields are restored from it so the
-    round trip is lossless. Otherwise a best-effort AAIF document is produced
+    If the assistant carries a metadata['x-adef'] payload (as produced by
+    to_openai_assistant; 'x-aaif' up to 3.4), the fields it holds are restored.
+    Otherwise a best-effort ADEF document is produced
     (goal defaults to a synthesised string and provider is inferred).
     """
     meta = assistant.get("metadata", {}) or {}
     carry: dict[str, Any] = {}
-    if isinstance(meta.get(_AAIF_META_KEY), str):
+    payload = meta.get(_ADEF_META_KEY, meta.get(_OLD_META_KEY))
+    if isinstance(payload, str):
         try:
-            carry = json.loads(meta[_AAIF_META_KEY])
+            carry = json.loads(payload)
         except (ValueError, TypeError):
             carry = {}
     carry_agent = carry.get("agent", {}) if isinstance(carry, dict) else {}

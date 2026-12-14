@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Schema Commons — AAIF (SC-006) interoperability round-trip test.
+Schema Commons — ADEF (SC-006) regression test for the legacy OpenAI Assistants
+converter.
 
-Proves that portability is real, not aspirational: for the Core+Tooled field
-set, converting an AAIF agent to an OpenAI Assistants object and back yields an
-equivalent AAIF document.
+OpenAI shut the Assistants API down on 2026-08-26. The converter is kept to
+import objects exported before that date; this test guards it. It is not
+evidence of portability to a live platform.
 
-    AAIF  --to_openai_assistant-->  Assistant  --from_openai_assistant-->  AAIF'
+    ADEF  --to_openai_assistant-->  Assistant  --from_openai_assistant-->  ADEF'
 
-We assert AAIF' validates and that the agreed "lossless field set" is preserved
-exactly. Fields with no Assistants equivalent are carried in metadata['x-aaif'],
-so they survive too.
+We assert that ADEF' validates and that the listed fields are preserved exactly.
+Fields with no Assistants equivalent travel in metadata['x-adef'].
 
 Usage:
     python tools/test_roundtrip.py
@@ -26,8 +26,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 GREEN, RED, DIM, RESET = "\033[32m", "\033[31m", "\033[2m", "\033[0m"
 
-from aaif import validate  # noqa: E402
-from aaif.converters import to_openai_assistant, from_openai_assistant  # noqa: E402
+from adef import validate  # noqa: E402
+from adef.converters import to_openai_assistant, from_openai_assistant  # noqa: E402
 
 
 def _get(d: dict, path: str):
@@ -44,14 +44,14 @@ def _get(d: dict, path: str):
     return cur
 
 
-# AAIF documents to round-trip, with the field paths that MUST survive intact.
+# ADEF documents to round-trip, with the field paths that MUST survive intact.
 CASES: list[tuple[str, dict, list[str]]] = [
     (
         "tooled-function-agent",
         {
             "sc_standard": "SC-006",
-            "sc_version": "3.4.0",
-            "agent_id": "f0000001-0000-4000-8000-00000000aaif",
+            "sc_version": "3.5.0",
+            "agent_id": "f0000001-0000-4000-8000-00000000adef",
             "agent": {
                 "name": "Weather Assistant",
                 "goal": "Answer weather questions using the lookup tool.",
@@ -103,7 +103,7 @@ CASES: list[tuple[str, dict, list[str]]] = [
 
 
 def main() -> int:
-    print(f"\n{DIM}── AAIF round-trip interop suite  (OpenAI Assistants){RESET}")
+    print(f"\n{DIM}── ADEF legacy converter suite  (OpenAI Assistants, round trip){RESET}")
     failures = 0
     checks = 0
 
@@ -112,7 +112,7 @@ def main() -> int:
         assistant = to_openai_assistant(original)["config"]
         restored = from_openai_assistant(assistant)
 
-        # restored must be valid AAIF
+        # restored must be valid ADEF
         checks += 1
         errs = validate(restored)
         if errs:

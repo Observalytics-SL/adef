@@ -1,0 +1,39 @@
+{
+  "x-sc-schema": "outcome-verification.schema.json",
+  "sc_standard": "SC-006",
+  "sc_version": "3.5.0",
+  "verification_id": "9a1b2c3d-0001-4000-8000-000000000001",
+  "agent_id": "a1b2c3d4-0001-4000-8000-000000000001",
+  "agent_version": "1.3.0",
+  "agent_definition_digest": "sha256:1f9887a29addbed63bde9438082aa277bda984b4ba56d5eca533d1d3734e8b5b",
+  "run_id": "e8f9a0b1-5678-4000-8000-000000000002",
+  "run_started_at": "2026-12-07T09:00:00Z",
+  "run_ended_at": "2026-12-07T09:03:10Z",
+  "trace_context": {
+    "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  },
+  "contract_id": "reminders-accepted",
+  "verifier": {
+    "type": "system",
+    "id": "urn:example:rivera-consulting:delivery-audit"
+  },
+  "verdict": "verified",
+  "verified_at": "2026-12-07T09:30:05Z",
+  "evidence": [
+    {
+      "source": "mail-gateway-delivery-log",
+      "source_type": "independent_monitor",
+      "observed_at": "2026-12-07T09:30:00Z",
+      "description": "Three reminders selected, three accepted by the recipients' mail servers, no duplicates.",
+      "reference": "delivery-report/2026-12-07",
+      "uri": "https://mail-audit.rivera-consulting.example.com/reports/2026-12-07.json",
+      "digest": "sha256:000f36c00291fe8b76bd5064ab3cb4a85812b7b5c73390e6f6aacd6131d33541"
+    },
+    {
+      "source": "run_summary",
+      "source_type": "agent_output",
+      "observed_at": "2026-12-07T09:03:10Z",
+      "description": "The agent's own summary: 3 drafted, 3 sent. Included for comparison; it cannot support the verdict."
+    }
+  ]
+}

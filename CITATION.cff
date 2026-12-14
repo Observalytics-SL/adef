@@ -1,18 +1,19 @@
 cff-version: 1.2.0
-title: "AAIF — Autonomous Agent Interchange Format (Schema Commons SC-006)"
-message: "If you use AAIF, please cite it using these metadata."
+title: "ADEF — Agent Definition and Exchange Format (Schema Commons SC-006)"
+message: "If you use ADEF, please cite it using these metadata."
 type: dataset
 abstract: >-
-  AAIF is an open, vendor-neutral standard for declaring AI agents so that an
+  ADEF is an open, vendor-neutral standard for declaring AI agents so that an
   agent defined on one runtime can be imported and executed on another. It
   standardises the declaration of an agent — identity, model preferences and
   provider routing, tool catalogue (function/MCP/HTTP/OpenAPI), memory
   backends, multi-agent orchestration topology, deterministic routing
   conditions, runtime policy, telemetry, evaluation, compliance, provenance,
-  and portable live state — independent of any single LLM vendor or agent
+  portable live state and outcome verification — independent of any single LLM vendor or agent
   framework. It is published as JSON Schema 2020-12 plus a JSON-LD context,
   with community-maintained extension registries and a self-certification
-  conformance program.
+  conformance program. Formerly AAIF, Autonomous Agent Interchange Format;
+  unrelated to the Agentic AI Foundation.
 keywords:
   - artificial intelligence
   - LLM agents
@@ -28,15 +29,13 @@ authors:
     affiliation: "Observalytics SL"
     email: "bob@observalytics.com"
 license: CC-BY-4.0
-version: "3.4.0"
-date-released: "2026-06-25"
-repository-code: "https://github.com/Observalytics-SL/aaif"
+version: "3.5.0"
+repository-code: "https://github.com/Observalytics-SL/adef"
 url: "https://schemacommons.org/SC-006"
-doi: "10.5281/zenodo.20845316"
 identifiers:
   - type: other
     value: "SC-006"
     description: "Schema Commons standard identifier."
   - type: doi
     value: "10.5281/zenodo.20845316"
-    description: "Zenodo archived release DOI."
+    description: "Zenodo archive of version 3.4.0, published under the former name AAIF."

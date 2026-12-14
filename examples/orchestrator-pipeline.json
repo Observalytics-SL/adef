@@ -2,7 +2,7 @@
   "x-sc-schema": "agent.schema.json",
   "sc_standard": "SC-006",
   "sc_version": "2.1.0",
-  "agent_id": "c3d4e5f6-0003-4000-8000-orchestrat01",
+  "agent_id": "c3d4e5f6-0003-4000-8000-000000000003",
   "status": "active",
   "tags": ["orchestrator", "pipeline", "multi-agent", "business-intelligence"],
   "agent": {
@@ -14,9 +14,9 @@
     "skills": ["orchestration", "business-intelligence", "pipeline-coordination", "report-generation"],
     "model": {
       "provider": "anthropic",
-      "preferred": "claude-opus-4-5",
+      "preferred": "claude-opus-5-5",
       "fallbacks": [
-        { "provider": "openai", "model": "gpt-4o" },
+        { "provider": "openai", "model": "gpt-5.6-sol" },
         { "provider": "google", "model": "gemini-2.5-pro" }
       ],
       "routing_strategy": "quality",
@@ -28,25 +28,25 @@
       "role": "orchestrator",
       "subagents": [
         {
-          "ref": "b2c3d4e5-0002-4000-8000-research00001",
+          "ref": "b2c3d4e5-0002-4000-8000-000000000002",
           "alias": "researcher",
           "role": "worker",
           "when": { "lang": "always", "nl": "step 1 of pipeline" }
         },
         {
-          "ref": "a1b2c3d4-0001-4000-8000-invoice000001",
+          "ref": "a1b2c3d4-0001-4000-8000-000000000001",
           "alias": "invoice_chaser",
           "role": "worker",
           "when": { "lang": "always", "nl": "step 2 of pipeline" }
         },
         {
-          "ref": "d4e5f6a7-0004-4000-8000-reportwrite1",
+          "ref": "d4e5f6a7-0004-4000-8000-000000000004",
           "alias": "report_writer",
           "role": "worker",
           "when": "after researcher and invoice_chaser complete successfully"
         },
         {
-          "ref": "e5f6a7b8-0005-4000-8000-qaevaluator1",
+          "ref": "e5f6a7b8-0005-4000-8000-000000000005",
           "alias": "qa_evaluator",
           "role": "evaluator",
           "when": "after report_writer completes"
@@ -194,7 +194,7 @@
       "otlp_endpoint":         "http://otel-collector.internal:4317"
     },
     "evaluation": {
-      "judge_model": "claude-opus-4-5",
+      "judge_model": "claude-opus-5-5",
       "metrics": [
         { "name": "task_completion",  "threshold": 0.90 },
         { "name": "faithfulness",     "threshold": 0.88 },

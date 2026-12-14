@@ -1,16 +1,21 @@
 """
-aaif CLI — python -m aaif <command> <file>
+adef CLI — python -m adef <command> <file>
 
 Commands:
-  validate   Validate an AAIF document. Exits 0 if valid, 1 if invalid.
-  info       Print a summary of an AAIF agent definition.
-  convert    Convert an AAIF agent definition to a target framework config.
+  validate   Validate an ADEF document. Exits 0 if valid, 1 if invalid.
+  info       Print a summary of an ADEF agent definition.
+  convert    Convert an ADEF agent definition to a target framework config.
+  import     Import a foreign agent format into ADEF.
+  check-outcome
+             Check an outcome verification record, optionally against the agent
+             definition it refers to and the record it supersedes.
 
 Examples:
-  python -m aaif validate  examples/invoice-chaser.json
-  python -m aaif info      examples/research-summarizer.json
-  python -m aaif convert   examples/orchestrator-pipeline.json --target langgraph
-  python -m aaif convert   examples/invoice-chaser.json --target crewai
+  python -m adef validate  examples/invoice-chaser.json
+  python -m adef info      examples/research-summarizer.json
+  python -m adef convert   examples/orchestrator-pipeline.json --target langgraph
+  python -m adef convert   examples/invoice-chaser.json --target crewai
+  python -m adef check-outcome examples/outcome-verified.json --definition examples/invoice-chaser.json
 """
 from __future__ import annotations
 
@@ -18,14 +23,14 @@ import argparse
 import json
 import sys
 
-from . import load, validate, info as agent_info
+from . import validate, info as agent_info
+from .outcomes import check_record
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    import os
     with open(args.file, encoding="utf-8") as f:
         data = json.load(f)
-    errors = validate(data)
+    errors = validate(data, strict_formats=args.strict_formats)
     if errors:
         print(f"INVALID  {args.file}")
         for e in errors:
@@ -81,7 +86,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
     print(json.dumps(result["config"], indent=2))
 
     if result["unmapped"]:
-        print(f"\n── Unmapped AAIF fields ──")
+        print(f"\n── Unmapped ADEF fields ──")
         print(json.dumps(result["unmapped"], indent=2))
 
     if result["warnings"]:
@@ -93,7 +98,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
 
 
 def cmd_import(args: argparse.Namespace) -> int:
-    """Import a foreign agent format into an AAIF document (reverse of convert)."""
+    """Import a foreign agent format into an ADEF document (reverse of convert)."""
     with open(args.file, encoding="utf-8") as f:
         foreign = json.load(f)
 
@@ -114,40 +119,83 @@ def cmd_import(args: argparse.Namespace) -> int:
         for e in errors:
             print(f"  {e}", file=sys.stderr)
         return 1
-    print(f"\n✓ Imported a valid AAIF {source} agent.", file=sys.stderr)
+    print(f"\n✓ Imported a valid ADEF {source} agent.", file=sys.stderr)
+    return 0
+
+
+def cmd_check_outcome(args: argparse.Namespace) -> int:
+    """Check an outcome record on its own and against related documents."""
+    docs: dict[str, dict] = {}
+    expected = {"record": "outcome-verification.schema.json",
+                "definition": "agent.schema.json",
+                "supersedes": "outcome-verification.schema.json"}
+    for role, schema in expected.items():
+        path = getattr(args, role)
+        if path is None:
+            continue
+        with open(path, encoding="utf-8") as f:
+            docs[role] = json.load(f)
+        errors = validate({**docs[role], "x-sc-schema": schema}, strict_formats=True)
+        if errors:
+            print(f"INVALID  {path}")
+            for e in errors:
+                print(f"  {e}")
+            return 1
+
+    record = docs["record"]
+    errors = check_record(record, docs.get("definition"), docs.get("supersedes"))
+    if errors:
+        print(f"INCONSISTENT  {args.record}")
+        for e in errors:
+            print(f"  {e}")
+        return 1
+    print(f"CONSISTENT  {args.record}  (verdict: {record['verdict']})")
+    if "contract_id" in record and "definition" not in docs:
+        print("  note: contract not checked; pass --definition to resolve contract_id")
+    if "supersedes" in record and "supersedes" not in docs:
+        print("  note: superseded record not checked; pass --supersedes")
+    if "signature" in record:
+        print("  note: signature present but not verified by this tool")
     return 0
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="python -m aaif",
-        description="AAIF (SC-006) reference implementation CLI",
+        prog="python -m adef",
+        description="ADEF (SC-006) reference implementation CLI",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_val = sub.add_parser("validate", help="Validate an AAIF document")
-    p_val.add_argument("file", help="Path to an AAIF JSON file")
+    p_val = sub.add_parser("validate", help="Validate an ADEF document")
+    p_val.add_argument("file", help="Path to an ADEF JSON file")
+    p_val.add_argument("--strict-formats", action="store_true",
+                       help="Also enforce the uuid and date-time formats")
 
-    p_info = sub.add_parser("info", help="Summarise an AAIF agent definition")
-    p_info.add_argument("file", help="Path to an AAIF JSON file")
+    p_info = sub.add_parser("info", help="Summarise an ADEF agent definition")
+    p_info.add_argument("file", help="Path to an ADEF JSON file")
 
-    p_conv = sub.add_parser("convert", help="Convert AAIF to a target framework")
-    p_conv.add_argument("file", help="Path to an AAIF JSON file")
+    p_conv = sub.add_parser("convert", help="Convert ADEF to a target framework")
+    p_conv.add_argument("file", help="Path to an ADEF JSON file")
     p_conv.add_argument(
         "--target",
         required=True,
         choices=["langgraph", "crewai", "autogen", "openai_assistant"],
-        help="Target framework",
+        help="Target framework (openai_assistant is legacy: that API was shut down on 2026-08-26)",
     )
 
-    p_imp = sub.add_parser("import", help="Import a foreign agent format into AAIF")
+    p_imp = sub.add_parser("import", help="Import a foreign agent format into ADEF")
     p_imp.add_argument("file", help="Path to a foreign agent JSON file")
     p_imp.add_argument(
         "--source",
         required=True,
         choices=["openai_assistant"],
-        help="Source framework",
+        help="Source format (openai_assistant is legacy, for saved objects)",
     )
+
+    p_out = sub.add_parser("check-outcome", help="Check an outcome verification record")
+    p_out.add_argument("record", help="Path to an outcome verification record")
+    p_out.add_argument("--definition", help="Agent definition that was executed")
+    p_out.add_argument("--supersedes", help="The earlier record this one replaces")
 
     args = parser.parse_args()
     if args.command == "validate":
@@ -158,6 +206,8 @@ def main() -> None:
         sys.exit(cmd_convert(args))
     elif args.command == "import":
         sys.exit(cmd_import(args))
+    elif args.command == "check-outcome":
+        sys.exit(cmd_check_outcome(args))
 
 
 if __name__ == "__main__":

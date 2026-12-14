@@ -16,10 +16,12 @@ jobs:
       - name: Install dependencies
         run: pip install jsonschema
       - name: Validate examples against schemas
-        run: python tools/validate.py
+        run: python tools/validate.py --all
       - name: Conformance corpus (must-pass + must-reject)
         run: python tools/test_conformance.py
       - name: Registry ↔ schema-enum consistency
         run: python tools/test_registries.py
-      - name: OpenAI Assistants round-trip
+      - name: Outcome verification (cross-document rules, digests, aliases)
+        run: python tools/test_outcomes.py
+      - name: Legacy OpenAI Assistants converter
         run: python tools/test_roundtrip.py

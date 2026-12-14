@@ -1,0 +1,23 @@
+{
+  "x-sc-schema": "outcome-verification.schema.json",
+  "_comment": "Neither contract_id nor run_contract: nothing was declared in advance.",
+  "sc_standard": "SC-006",
+  "sc_version": "3.5.0",
+  "verification_id": "90000001-0000-4000-8000-000000000001",
+  "agent_id": "f0000001-0000-4000-8000-000000000001",
+  "run_id": "40000001-0000-4000-8000-000000000001",
+  "run_started_at": "2026-12-01T10:00:00Z",
+  "verifier": {
+    "type": "system",
+    "id": "ticket-audit-job"
+  },
+  "verdict": "verified",
+  "verified_at": "2026-12-01T10:30:00Z",
+  "evidence": [
+    {
+      "source": "ticket-system",
+      "source_type": "target_system",
+      "observed_at": "2026-12-01T10:29:00Z"
+    }
+  ]
+}

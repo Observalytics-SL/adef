@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemacommons.org/SC-006/platform-manifest.schema.json",
-  "title": "AAIF Platform Manifest",
-  "description": "Declares the capabilities of an AAIF-conforming runtime platform. Published by a platform operator so that orchestrators and agents can perform capability negotiation before dispatching an agent definition. Mirrors the required_capabilities[] vocabulary used in agent.schema.json §R.",
+  "title": "ADEF Platform Manifest",
+  "description": "Declares the capabilities of an ADEF-conforming runtime platform. Published by a platform operator so that orchestrators and agents can perform capability negotiation before dispatching an agent definition. Mirrors the required_capabilities[] vocabulary used in agent.schema.json §R.",
   "x-sc-standard": "SC-006",
-  "x-sc-version": "3.4.0",
+  "x-sc-version": "3.5.0",
   "type": "object",
   "required": ["sc_standard", "sc_version", "platform"],
   "additionalProperties": false,
@@ -25,12 +25,16 @@
     "sc_version": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
-      "description": "AAIF schema version this manifest targets."
+      "description": "ADEF schema version this manifest targets."
     },
 
     "platform": {
       "type": "object",
-      "required": ["name", "version", "aaif_conformance_level"],
+      "required": ["name", "version"],
+      "anyOf": [
+        { "required": ["adef_conformance_level"] },
+        { "required": ["aaif_conformance_level"] }
+      ],
       "additionalProperties": false,
       "properties": {
 
@@ -52,16 +56,29 @@
           "format": "uri",
           "description": "Canonical URL where this manifest is published. Agents can be POSTed to this URL for import if the platform exposes a REST intake endpoint."
         },
+        "adef_conformance_level": {
+          "type": "string",
+          "enum": ["Core", "Tooled", "Portable", "Multi-agent", "Observable", "Enterprise", "Stateful"],
+          "description": "Highest ADEF conformance level fully supported by this platform. Levels are cumulative — 'Enterprise' implies all lower levels."
+        },
         "aaif_conformance_level": {
           "type": "string",
           "enum": ["Core", "Tooled", "Portable", "Multi-agent", "Observable", "Enterprise", "Stateful"],
-          "description": "Highest AAIF conformance level fully supported by this platform. Levels are cumulative — 'Enterprise' implies all lower levels."
+          "deprecated": true,
+          "description": "DEPRECATED alias of adef_conformance_level, from before the standard was renamed (SPECIFICATION §AB). Accepted throughout 3.x, removed in 4.0. If both are present they MUST be equal."
+        },
+        "adef_versions_supported": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+          "minItems": 1,
+          "description": "List of ADEF sc_version values this platform can accept (e.g. ['2.0.0', '2.1.0', '3.0.0'])."
         },
         "aaif_versions_supported": {
           "type": "array",
           "items": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
           "minItems": 1,
-          "description": "List of AAIF sc_version values this platform can accept (e.g. ['2.0.0', '2.1.0', '3.0.0'])."
+          "deprecated": true,
+          "description": "DEPRECATED alias of adef_versions_supported, from before the standard was renamed (SPECIFICATION §AB). Accepted throughout 3.x, removed in 4.0. If both are present they MUST be equal."
         },
 
         "capabilities": {
@@ -220,7 +237,7 @@
 
         "intake_endpoint": {
           "type": "object",
-          "description": "Optional REST endpoint where AAIF agent definitions can be POSTed for import.",
+          "description": "Optional REST endpoint where ADEF agent definitions can be POSTed for import.",
           "additionalProperties": false,
           "properties": {
             "url":             { "type": "string", "format": "uri" },
