@@ -35,7 +35,14 @@ Backward-compatible (MINOR). Every valid 3.4 document is valid under 3.5.
 - `python -m adef check-outcome` and `adef.outcomes` check the rules JSON Schema cannot express, such as declaration before the run and a verifier other than the agent.
 - Three example records, and fixtures in `tests/conformance/`, including a new `invalid-semantic/` directory.
 
-Outcome verification was prompted by a public proposal, issue #1 in the project's repository.
+The idea of a run-level outcome verification record was proposed by [@sarzho33-design](https://github.com/sarzho33-design) in issue #1. The design, schema and tooling here are the project's own.
+
+**Two-way converter for Open Agent Specification** — `adef.agentspec`, `python -m adef convert --target agentspec` and `import --source agentspec`.
+
+- Converts one agent to an Agent Spec `Agent` component and back: name, description, instructions, model and tools use native fields.
+- What the other format cannot express travels in its extension point (`metadata["x-adef"]`, root key `x-agentspec`), so a round trip restores it. If the document was changed in between, the changed document wins.
+- An Agent Spec runtime does not act on the ADEF-only sections (memory, orchestration, constraints, outcome contracts and others); the converter lists them. Flows, swarms and manager-worker groups are not converted.
+- `tools/test_agentspec.py` checks both directions, and loads every export with Oracle's `pyagentspec` 26.3.1 in CI.
 
 **Tooling** — `validate(..., strict_formats=True)` and `--strict-formats` enforce `uuid` and `date-time`; the default is unchanged. `tools/validate.py` accepts file names and `--all`.
 
@@ -48,6 +55,9 @@ Outcome verification was prompted by a public proposal, issue #1 in the project'
 
 - **Prior art (§N).** Earlier versions stated that no other standard for portable agent definitions had been found. That was wrong. §N now compares ADEF with Open Agent Specification, Agent Definition Language, AgentSchema, Agent File and BRICK.
 - **MCP (§G).** Corrected to the transports MCP defines (stdio, Streamable HTTP) and to its stateless 2026-07-28 revision. `mcp://` is described as what it is, an ADEF convention.
+- The platform manifest spelled three vault providers differently from `auth.vault_ref.provider` (`aws_secrets_manager` against `aws_secretsmanager`), so the vault check in §U could never succeed for them. The manifest now accepts the `vault_ref` identifiers; the old spellings remain as deprecated aliases.
+- §L said secrets must be in environment variables, which contradicted `auth.vault_ref`. §D had no row for `agent.constraints[]`. §N said ADEF defines no spans, although §J names five.
+- `provenance.signature` did not say which bytes it covers: the canonical JSON of the document without that field.
 - `context.jsonld` defined `version` twice, so an agent's version expanded to the vault secret version. The vault terms are now scoped to `vault_ref`.
 - Several examples had identifiers that are not valid UUIDs, and the checkpoint example a checksum that could not be correct.
 - Broken commands and links in SPECIFICATION, CONFORMANCE and ADOPTERS; retired model names in examples.

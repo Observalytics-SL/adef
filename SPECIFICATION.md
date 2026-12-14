@@ -109,6 +109,7 @@ AgentDefinition (root)
 | `agent.goal` | string | ✓ | Primary objective — defines success. |
 | `agent.instructions` | string | | System prompt / persona / rules. Injected before every turn. |
 | `agent.skills[]` | string[] | | Capability tags for routing (e.g. `"email"`, `"sql"`, `"code-review"`). |
+| `agent.constraints[]` | string[] | | Hard rules in plain language. A runtime MUST enforce every one (§I, §L); the Portable level requires at least one. |
 | `agent.required_capabilities[]` | string[] | | Runtime capabilities this agent **requires**. An importing platform MUST reject or warn if any declared capability is unsupported. See §R for the standard vocabulary. |
 
 ### agent.model
@@ -262,7 +263,7 @@ AgentDefinition (root)
 | `updated_at` | datetime | ISO 8601 UTC last-modified timestamp. |
 | `license` | string | SPDX ID or URL (e.g. `"CC-BY-4.0"`, `"MIT"`). |
 | `sc_refs[]` | string[] | Other SC standards this agent depends on (e.g. `["SC-005"]`). |
-| `signature` | string | Base64 Ed25519 signature over canonical JSON. |
+| `signature` | string | Base64 Ed25519 signature over the RFC 8785 canonical JSON of the document without this field. |
 
 ---
 
@@ -465,7 +466,7 @@ Set `evaluation.judge_model` to a model ≥ quality of the agent model. The runt
 ## L. Security & compliance
 
 - Receivers MUST treat imported `tools[].endpoint` as untrusted — apply capability gating before activation.
-- Secrets MUST be stored in environment variables. The `auth.env_var` field names the variable; the value MUST NOT appear in the ADEF document.
+- Secrets MUST be kept outside the ADEF document: in an environment variable named by `auth.env_var`, or in an external vault referenced by `auth.vault_ref`. The value MUST NOT appear in the document.
 - `constraints[]` MUST be enforced. Dropping a constraint is a conformance violation.
 - Memory items may contain PII — runtimes MUST honour `scope` and apply `compliance.pii_handling`.
 - Be alert to **prompt injection** in `context[type=url]` values fetched at runtime. Strip or sandbox untrusted content.
@@ -522,7 +523,7 @@ What ADEF adds is the combination in one versioned set of schemas: definition, m
 
 ### Telemetry
 
-The `agent.telemetry` block (§J) defines no span or event semantics of its own. Two conventions already exist: the **OpenTelemetry GenAI semantic conventions** and **OpenInference**. ADEF defers to whichever of these the runtime already speaks. Agent observability and audit-event vocabularies are **out of scope**.
+§J names a small set of spans and metrics, but ADEF defines no attribute or event semantics of its own. Two conventions already exist: the **OpenTelemetry GenAI semantic conventions** and **OpenInference**. ADEF defers to whichever of these the runtime already speaks. Agent observability and audit-event vocabularies are **out of scope**.
 
 ### Execution receipts and outcome verification
 
@@ -550,6 +551,28 @@ Two drafts address outcomes themselves. **draft-schrock-ep-outcome-binding** (Ju
 | `agent-state.schema.json` | draft-gaikwad-aps-profile (storage layer, complementary) |
 | `outcome-verification.schema.json` | draft-schrock-ep-outcome-binding (comparable aim, bound to an authorization) |
 
+### Conversion with Open Agent Specification
+
+The reference tooling (`adef.agentspec`) converts one agent definition to an Agent Spec `Agent` component and back. This table is informative.
+
+| ADEF | Agent Spec |
+|------|------------|
+| `agent.name`, `agent.description` | `name`, `description` |
+| `agent.instructions` (or `agent.goal` if there are none) | `system_prompt` |
+| `agent.model` with provider `openai` | `OpenAiConfig` |
+| `agent.model` with provider `ollama` and a `base_url` | `OllamaConfig` |
+| any other `agent.model` | `LlmConfig` with `api_provider` and `url` (Agent Spec 26.1.2 or later) |
+| `model.temperature`, `model.params` | `default_generation_parameters` |
+| tool with protocol `function` | `ServerTool` |
+| tool with protocol `http` | `RemoteTool`, method POST, parameters as the body |
+| tool with protocol `mcp` and a URL | `MCPTool` with a `StreamableHTTPTransport` |
+| `parameters_schema`, `output_schema` | `inputs`, `outputs` |
+| everything else in the document | `metadata["x-adef"]` |
+
+In the other direction, what ADEF has no field for (toolboxes, transforms, `human_in_the_loop`, `requires_confirmation`, component identifiers) is kept under the root extension key `x-agentspec` (§W). A tool with an `mcp://` reference or the `openapi` protocol becomes a `ServerTool`. Flows, swarms, manager-worker groups and remote agents are not converted.
+
+An Agent Spec runtime runs the converted agent with its model, prompt and tools. It does not act on what is in `metadata["x-adef"]`: memory, orchestration, constraints, outcome contracts, compliance and the rest. The round trip restores those parts; it does not make another runtime honour them.
+
 ---
 
 ## O. Versioning & changelog
@@ -564,7 +587,7 @@ Two drafts address outcomes themselves. **draft-schrock-ep-outcome-binding** (Ju
 | 3.2.0 | 2026-06 | Structured **Condition** type (§V) for `when`/`handoff.condition`/`filter`/`hitl.trigger` — deterministic `jsonpath`/`jmespath`/`cel`/`jsonlogic`/`always`/`never` expressions, with bare strings demoted to advisory hints. Provider extensibility: `openrouter` + `vertex_ai` enum values, plus `model.provider_id` and `model.base_url` to make `provider: "custom"` deterministically routable. All backward-compatible (string conditions still validate). |
 | 3.3.0 | 2026-06 | Reserved extension namespace (§W): `x-*` keys and `_comment` at document root of all three schemas. |
 | 3.4.0 | 2026-06 | Community **extension registries** (§X) with IANA-style registration policies; **conformance self-certification** program (§Y) + `conformance-report.schema.json`; bidirectional OpenAI Assistants converter; RFC 2119 terminology + §Z references. Backward-compatible. |
-| 3.5.0 | Unreleased | Renamed from AAIF to **ADEF**, with the old names as deprecated aliases (§AB). **Outcome verification** (§AA): `agent.outcome_contracts[]` and `outcome-verification.schema.json`. Corrected prior art (§N) and MCP guidance (§G); the OpenAI Assistants converter is now legacy. Backward-compatible. |
+| 3.5.0 | Unreleased | Renamed from AAIF to **ADEF**, with the old names as deprecated aliases (§AB). **Outcome verification** (§AA): `agent.outcome_contracts[]` and `outcome-verification.schema.json`. Corrected prior art (§N) and MCP guidance (§G); the OpenAI Assistants converter is now legacy. Two-way converter for Open Agent Specification (§N). Backward-compatible. |
 
 ---
 
@@ -1006,7 +1029,7 @@ Records validate against [`schema/outcome-verification.schema.json`](schema/outc
 | `verification_id` | ✓ | UUID of this record. |
 | `agent_id` | ✓ | The agent that was executed. |
 | `agent_version` | (✓) | Version of the definition. Required if the definition declares one. |
-| `agent_definition_digest` | | `sha256:` digest over the RFC 8785 canonical JSON of the complete definition document. |
+| `agent_definition_digest` | | `sha256:` digest over the RFC 8785 canonical JSON of the definition document without `provenance.signature`. Signing a definition, or signing it again, does not change the digest. |
 | `run_id` | ✓ | The run, as in Agent State (§Q). |
 | `run_started_at`, `run_ended_at` | ✓, (✓) | Run times. The end is required if the contract has a window. |
 | `trace_context` | | `{traceparent, tracestate}` (W3C Trace Context). Links to the trace without copying it. |

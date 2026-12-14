@@ -184,9 +184,9 @@
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": ["aws_secrets_manager", "hashicorp_vault", "azure_key_vault", "gcp_secret_manager", "1password"]
+                        "enum": ["aws_secretsmanager", "hashicorp_vault", "azure_keyvault", "gcp_secretmanager", "1password", "custom", "aws_secrets_manager", "azure_key_vault", "gcp_secret_manager"]
                       },
-                      "description": "Vault providers this platform can resolve vault_ref from."
+                      "description": "Vault providers this platform can resolve vault_ref from, with the identifiers of auth.vault_ref.provider (registry vault-providers.json). The spellings aws_secrets_manager, azure_key_vault and gcp_secret_manager from before 3.5 are deprecated aliases of aws_secretsmanager, azure_keyvault and gcp_secretmanager."
                     }
                   }
                 }

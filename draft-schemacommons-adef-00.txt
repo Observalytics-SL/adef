@@ -117,7 +117,7 @@ Internet-Draft                    ADEF                     December 2026
      15.1.  Normative References . . . . . . . . . . . . . . . . . .  26
      15.2.  Informative References . . . . . . . . . . . . . . . . .  26
    Appendix A.  Deprecated Names . . . . . . . . . . . . . . . . . .  29
-   Acknowledgments . . . . . . . . . . . . . . . . . . . . . . . . .  29
+   Acknowledgments . . . . . . . . . . . . . . . . . . . . . . . . .  30
    Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  30
 
 1.  Introduction
@@ -1044,14 +1044,14 @@ Internet-Draft                    ADEF                     December 2026
    }
 
    The optional fields are: agent_definition_digest, a SHA-256 digest
-   over the canonical JSON [RFC8785] of the agent definition;
-   trace_context, with a traceparent value [W3C-TRACE]; supersedes, the
-   verification_id of an earlier record; signature, a Base64-encoded
-   Ed25519 signature by the verifier over the canonical JSON of the
-   record without that field; and, per evidence item, reference, uri,
-   and digest.  The agent_version field is required if the agent
-   definition declares a version, and run_ended_at if the contract has a
-   window.
+   over the canonical JSON [RFC8785] of the agent definition without its
+   provenance.signature; trace_context, with a traceparent value
+   [W3C-TRACE]; supersedes, the verification_id of an earlier record;
+   signature, a Base64-encoded Ed25519 signature by the verifier over
+   the canonical JSON of the record without that field; and, per
+   evidence item, reference, uri, and digest.  The agent_version field
+   is required if the agent definition declares a version, and
+   run_ended_at if the contract has a window.
 
    The verdict is one of:
 
@@ -1221,10 +1221,10 @@ Internet-Draft                    ADEF                     December 2026
       closest to ADEF, has more tooling, and models executable flows in
       more detail.  The editors did not find conformance levels,
       compliance declarations, or a checkpoint document in its language
-      specification.
-
-   Agent Definition Language (ADL)  [I-D.nederveld-adl] (expired)
-
+      specification.  The ADEF reference tooling converts a single agent
+      to an Agent Spec Agent component and back; the parts of either
+      format that the other cannot express travel in its extension
+      point.
 
 
 
@@ -1234,6 +1234,7 @@ van Bussel                Expires 17 June 2027                 [Page 22]
 Internet-Draft                    ADEF                     December 2026
 
 
+   Agent Definition Language (ADL)  [I-D.nederveld-adl] (expired)
       defines a JSON document with identity, model, tools, permissions,
       data classification, and lifecycle.  Its permissions and data
       classification are richer than those of ADEF.  The editors did not
@@ -1277,11 +1278,10 @@ Internet-Draft                    ADEF                     December 2026
       two specifications are complementary.
 
    A2A Agent Card  The A2A Agent Card [A2A] is a minimal discovery
-      document advertising an agent's identity, capability tags, and
-      endpoint URL.  It is deliberately thin.  The identity and skills
-      of an ADEF definition can be projected onto an Agent Card.  A2A
-      addresses agent-to-agent runtime messaging; ADEF addresses
-      portable agent definition.
+
+
+
+
 
 
 
@@ -1289,6 +1289,12 @@ van Bussel                Expires 17 June 2027                 [Page 23]
 
 Internet-Draft                    ADEF                     December 2026
 
+
+      document advertising an agent's identity, capability tags, and
+      endpoint URL.  It is deliberately thin.  The identity and skills
+      of an ADEF definition can be projected onto an Agent Card.  A2A
+      addresses agent-to-agent runtime messaging; ADEF addresses
+      portable agent definition.
 
    Agent Persistent State Profile (APS)  [I-D.gaikwad-aps-profile]
       specifies a storage service class with which a storage system can
@@ -1331,12 +1337,6 @@ Internet-Draft                    ADEF                     December 2026
    SHOULD be sanitised or sandboxed before injection into the agent's
    context window.
 
-   The compliance.data_residency field MUST be respected.  Routing an
-   agent to a provider whose data centres are outside the declared
-   region violates the compliance contract and may have legal
-   consequences.
-
-
 
 
 
@@ -1345,6 +1345,11 @@ van Bussel                Expires 17 June 2027                 [Page 24]
 
 Internet-Draft                    ADEF                     December 2026
 
+
+   The compliance.data_residency field MUST be respected.  Routing an
+   agent to a provider whose data centres are outside the declared
+   region violates the compliance contract and may have legal
+   consequences.
 
    Agent State documents contain conversation history and memory
    contents, which may include personally identifiable information
@@ -1389,11 +1394,6 @@ Internet-Draft                    ADEF                     December 2026
 
    This document has no IANA actions.
 
-   The media type application/x-adef-handoff+ndjson (Section 8.3) and
-   the paths /.well-known/adef-manifest.json and /.well-known/adef-
-   conformance.json are in use by convention and are not registered.
-   Names that start with "x-" are not eligible for registration in the
-   standards tree [RFC6838].  If this work progresses, a future revision
 
 
 
@@ -1402,6 +1402,11 @@ van Bussel                Expires 17 June 2027                 [Page 25]
 Internet-Draft                    ADEF                     December 2026
 
 
+   The media type application/x-adef-handoff+ndjson (Section 8.3) and
+   the paths /.well-known/adef-manifest.json and /.well-known/adef-
+   conformance.json are in use by convention and are not registered.
+   Names that start with "x-" are not eligible for registration in the
+   standards tree [RFC6838].  If this work progresses, a future revision
    is expected to choose a registrable media type name and to request
    registration of the well-known URIs [RFC8615].  The registries in
    Section 11 are operated by the Schema Commons project.
@@ -1446,17 +1451,17 @@ Internet-Draft                    ADEF                     December 2026
 
 15.2.  Informative References
 
-   [RFC5545]  Desruisseaux, B., Ed., "Internet Calendaring and
-              Scheduling Core Object Specification (iCalendar)",
-              RFC 5545, DOI 10.17487/RFC5545, September 2009,
-              <https://www.rfc-editor.org/info/rfc5545>.
-
 
 
 van Bussel                Expires 17 June 2027                 [Page 26]
 
 Internet-Draft                    ADEF                     December 2026
 
+
+   [RFC5545]  Desruisseaux, B., Ed., "Internet Calendaring and
+              Scheduling Core Object Specification (iCalendar)",
+              RFC 5545, DOI 10.17487/RFC5545, September 2009,
+              <https://www.rfc-editor.org/info/rfc5545>.
 
    [A2A]      Linux Foundation (Agent2Agent Project), "Agent2Agent
               Protocol", 2026, <https://github.com/a2aproject/A2A>.
@@ -1500,12 +1505,7 @@ Internet-Draft                    ADEF                     December 2026
               2026, <https://datatracker.ietf.org/doc/html/draft-
               nederveld-adl-02>.
 
-   [I-D.sharaf-brick-agent-definition]
-              Sharaf, S., "BRICK: Portable Definition and Composition of
-              AI Agents", Work in Progress, Internet-Draft, draft-
-              sharaf-brick-agent-definition-00, 25 October 2026,
-              <https://datatracker.ietf.org/doc/html/draft-sharaf-brick-
-              agent-definition-00>.
+
 
 
 
@@ -1513,6 +1513,13 @@ van Bussel                Expires 17 June 2027                 [Page 27]
 
 Internet-Draft                    ADEF                     December 2026
 
+
+   [I-D.sharaf-brick-agent-definition]
+              Sharaf, S., "BRICK: Portable Definition and Composition of
+              AI Agents", Work in Progress, Internet-Draft, draft-
+              sharaf-brick-agent-definition-00, 25 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-sharaf-brick-
+              agent-definition-00>.
 
    [I-D.schrock-ep-outcome-binding]
               Schrock, I., "Outcome Binding for Authorized Actions and
@@ -1550,6 +1557,19 @@ Internet-Draft                    ADEF                     December 2026
               2026, <https://datatracker.ietf.org/doc/html/draft-
               emirdag-scitt-ai-agent-execution-01>.
 
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 28]
+
+Internet-Draft                    ADEF                     December 2026
+
+
    [I-D.xkumakichi-xaip-receipts]
               xkumakichi, "Signed Execution Receipts for AI Agent Tool
               Calls (XAIP Receipts)", Work in Progress, Internet-Draft,
@@ -1562,13 +1582,6 @@ Internet-Draft                    ADEF                     December 2026
               Progress, Internet-Draft, draft-gaikwad-aps-profile-01, 9
               August 2026, <https://datatracker.ietf.org/doc/html/draft-
               gaikwad-aps-profile-01>.
-
-
-
-van Bussel                Expires 17 June 2027                 [Page 28]
-
-Internet-Draft                    ADEF                     December 2026
-
 
    [OTEL-GENAI]
               OpenTelemetry, "GenAI Semantic Conventions", 2026,
@@ -1587,6 +1600,31 @@ Appendix A.  Deprecated Names
    the new name takes precedence.  Version 3.4 schemas reject the new
    names, so a Producer that targets version 3.4 Consumers should use
    the old names only.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+van Bussel                Expires 17 June 2027                 [Page 29]
+
+Internet-Draft                    ADEF                     December 2026
+
 
    +=================================+=================================+
    | Name                            | Deprecated name                 |
@@ -1615,16 +1653,11 @@ Appendix A.  Deprecated Names
 
 Acknowledgments
 
-   Outcome verification was prompted by a public proposal, issue #1 in
-   the project's repository.
-
-
-
-
-van Bussel                Expires 17 June 2027                 [Page 29]
-
-Internet-Draft                    ADEF                     December 2026
-
+   The idea of a record, separate from the trace, that states whether
+   the intended outcome of a run was independently confirmed was
+   proposed by GitHub user sarzho33-design in issue #1 of the project's
+   repository.  The mechanism specified in this document was designed by
+   its author.
 
 Author's Address
 
@@ -1632,39 +1665,6 @@ Author's Address
    Observalytics SL
    Email: bob@observalytics.com
    URI:   https://schemacommons.org
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

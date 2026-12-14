@@ -54,7 +54,7 @@
         "aws_sigv4": true,
         "vault": {
           "supported": true,
-          "providers": ["aws_secrets_manager", "hashicorp_vault", "azure_key_vault"]
+          "providers": ["aws_secretsmanager", "hashicorp_vault", "azure_keyvault"]
         }
       },
       "state": {

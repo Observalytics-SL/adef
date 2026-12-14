@@ -911,7 +911,7 @@
         },
         "signature": {
           "type": "string",
-          "description": "Optional base64-encoded cryptographic signature (Ed25519) over the canonical JSON of this document. Enables trust verification on import."
+          "description": "Optional base64-encoded cryptographic signature (Ed25519) over the RFC 8785 canonical JSON of this document without this field. Enables trust verification on import."
         }
       }
     }

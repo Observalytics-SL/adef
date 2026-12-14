@@ -88,7 +88,15 @@ def canonical_json(value: Any) -> str:
 
 
 def definition_digest(definition: dict[str, Any]) -> str:
-    """SHA-256 over the canonical JSON of the complete definition document."""
+    """
+    SHA-256 over the canonical JSON of the definition document without
+    `provenance.signature`, so that signing a definition, or signing it again
+    with another key, does not change its digest.
+    """
+    provenance = definition.get("provenance")
+    if isinstance(provenance, dict) and "signature" in provenance:
+        unsigned = {k: v for k, v in provenance.items() if k != "signature"}
+        definition = {**definition, "provenance": unsigned}
     return "sha256:" + hashlib.sha256(canonical_json(definition).encode("utf-8")).hexdigest()
 
 

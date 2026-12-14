@@ -110,7 +110,7 @@
     },
     "agent_definition_digest": {
       "$ref": "#/$defs/digest",
-      "description": "SHA-256 over the RFC 8785 canonical JSON of the agent definition that was executed. Ties contract_id to the exact contract text that was in force, so that a later edit of the definition is detectable."
+      "description": "SHA-256 over the RFC 8785 canonical JSON of the agent definition that was executed, without its provenance.signature. Ties contract_id to the exact contract text that was in force, so that a later edit of the definition is detectable."
     },
     "run_id": {
       "$ref": "#/$defs/uuid",

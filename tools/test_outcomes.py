@@ -97,6 +97,11 @@ check("canonical keys sort by UTF-16 code unit",
       canonical_json({"\ufb33": 1, "\U0001f600": 2, "1": 3, "\r": 4}) == '{"\\r":4,"1":3,"\U0001f600":2,"\ufb33":1}')
 check("digest ignores key order and whitespace",
       definition_digest(agent) == definition_digest(dict(reversed(agent.items()))))
+signed = copy.deepcopy(agent)
+signed["provenance"]["signature"] = "c2lnbmF0dXJl"
+check("signing a definition does not change its digest", definition_digest(signed) == definition_digest(agent))
+signed["provenance"]["license"] = "MIT"
+check("any other change to provenance does", definition_digest(signed) != definition_digest(agent))
 
 # The checkpoint example carries a real checksum (§X)
 state = example("invoice-chaser-checkpoint.json")
