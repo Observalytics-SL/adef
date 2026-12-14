@@ -247,7 +247,9 @@ def cmd_keygen(args: argparse.Namespace) -> int:
 def cmd_sign(args: argparse.Namespace) -> int:
     from . import signing
     document = _read(args.file)
-    errors = validate(document)
+    # Documents of other Schema Commons standards (an SC-014 profile, for
+    # example) use the same signature format; only SC-006 is validated here.
+    errors = validate(document) if document.get("sc_standard") == "SC-006" else []
     if errors:
         print(f"INVALID  {args.file}; not signed")
         for e in errors:
@@ -389,7 +391,8 @@ def main() -> None:
     p_key.add_argument("--public", required=True, metavar="FILE", help="Where to write the public JWK Set")
 
     p_sign = sub.add_parser("sign", help="Add a signature to an ADEF document")
-    p_sign.add_argument("file", help="Agent definition, outcome record or outcome summary")
+    p_sign.add_argument("file", help="Agent definition, outcome record or outcome summary; "
+                                     "or a document of another standard that uses this format, such as an SC-014 profile")
     p_sign.add_argument("--key", required=True, help="Private Ed25519 JWK, from keygen")
     p_sign.add_argument("--output", "-o", metavar="FILE", help="Write here instead of changing the file")
 

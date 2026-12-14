@@ -1164,6 +1164,8 @@ Signatures are stored as an array of such strings: in `signatures[]` at the root
 
 `provenance.signature`, the single string of earlier versions, names neither a key nor an algorithm. It is deprecated; producers SHOULD write `signatures[]`.
 
+SC-014 (ACPM) profiles use this format unchanged in their own `provenance.signatures[]`, so the same keys and tools serve both, and the reference tooling signs and verifies them.
+
 ### AC.2 Verifying
 
 1. Compute the payload from the document as received.

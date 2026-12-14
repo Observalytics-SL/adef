@@ -179,6 +179,12 @@ else:
           [r["status"] for r in signing.verify(broken, public)] == ["malformed", "malformed"])
     check("a document without signatures gives no results and is not accepted",
           signing.verify(agent, public) == [] and not signing.accepted([]))
+    profile = {"sc_standard": "SC-014", "subject": {"subject_type": "agent", "name": "x"}}
+    signed_profile = signing.sign(profile, private)
+    check("a document of another standard is signed in provenance.signatures",
+          signing.accepted(signing.verify(signed_profile, public))
+          and list(signed_profile["provenance"]) == ["signatures"]
+          and document_digest(signed_profile) == document_digest(profile))
     try:
         signing.sign(agent, public)
         check("signing with a public key is refused", False)
