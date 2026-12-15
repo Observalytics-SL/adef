@@ -27,7 +27,7 @@ Add a row to the table below and open a pull request. The only requirement is th
 
 | Organisation / Project | Type | Conformance level | ADEF version | Use case | Since | Link |
 |------------------------|------|------------------|-------------|---------|-------|------|
-| SWARM (Renegadez) | Enterprise | Enterprise | 3.4.0 | Reference runtime — import/export of personas & playbooks; capability negotiation; conformance endpoint | 2026-06 | https://swarm-software.ai |
+| SWARM (Renegadez) | Enterprise | Enterprise | 3.5.0 | Reference runtime — import/export of personas & playbooks; capability negotiation; conformance endpoint | 2026-06 | https://swarm-software.ai |
 | *(your entry here)* | | | | | | |
 
 ---
@@ -50,7 +50,7 @@ If you have built a tool that reads or writes ADEF documents (converter, importe
 
 | Tool / Library | Language | ADEF version | Description | Link |
 |----------------|----------|-------------|-------------|------|
-| SWARM ADEF adapter | TypeScript | 3.4.0 | Validate (ajv 2020-12) + bidirectional persona/playbook ↔ ADEF with capability negotiation and round-trip; HTTP import/export + conformance endpoint | https://swarm-software.ai |
+| SWARM ADEF adapter | TypeScript | 3.5.0 | Validate (ajv 2020-12) + bidirectional persona/playbook ↔ ADEF with capability negotiation and round-trip; HTTP import/export + conformance endpoint | https://swarm-software.ai |
 | `adef` reference package | Python | 3.5.0 | Validate, info, convert, import, check-outcome; one-way LangGraph/CrewAI/AutoGen exporters; legacy OpenAI Assistants converter | [tools/adef/](tools/adef/) |
 | `validate.py` | Python | 3.5.0 | Command-line schema validator | [tools/validate.py](tools/validate.py) |
 | `test_*.py` | Python | 3.5.0 | Public conformance, registry and outcome verification suites | [tools/](tools/) |
@@ -62,5 +62,6 @@ Platforms that publish a [conformance report](CONFORMANCE.md) at `/.well-known/a
 
 | Platform | Claimed level(s) | Direction | Report |
 |----------|------------------|-----------|--------|
+| SWARM 0.4.0 (Renegadez) | Enterprise (3.5.0 corpus: 52/52 valid and invalid; outcome verification not claimed) | both | https://swarm-software.ai/.well-known/adef-conformance.json |
 | *(your platform here)* | | | `https://…/.well-known/adef-conformance.json` |
 

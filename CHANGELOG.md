@@ -15,6 +15,7 @@ A **PATCH** version increment means clarifications, documentation fixes, or non-
 
 ### Documentation
 - `WHITEPAPER.md` brought up to date with 3.5.0: signatures (§AC), outcome summaries (§AD), Agent Skills references (§AE), the OpenTelemetry GenAI mapping (§J), the Open Agent Specification converter, six schemas, and the 3.5 conformance wording for Enterprise.
+- `ADOPTERS.md`: SWARM listed at 3.5.0 (Enterprise, both directions), with its self-certified report at `/.well-known/adef-conformance.json`.
 
 ## [3.5.0] — 2026-12-15
 
