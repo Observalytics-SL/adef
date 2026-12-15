@@ -1,7 +1,7 @@
 # Agent Definition and Exchange Format (ADEF): A Vendor-Neutral Open Standard for Portable AI Agent Definitions
 
 **Bob van Bussel**
-Observalytics SL · bob@observalytics.com
+Observalytics SL · info@observalytics.com
 Schema Commons
 First published June 2026 · revised December 2026 for version 3.5
 

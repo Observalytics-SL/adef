@@ -11,7 +11,7 @@ A **PATCH** version increment means clarifications, documentation fixes, or non-
 
 ---
 
-## [3.5.0] — Unreleased
+## [3.5.0] — 2026-12-15
 
 Backward-compatible (MINOR). Every valid 3.4 document is valid under 3.5.
 

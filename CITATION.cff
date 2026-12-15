@@ -27,15 +27,20 @@ authors:
   - family-names: "van Bussel"
     given-names: "Bob"
     affiliation: "Observalytics SL"
-    email: "bob@observalytics.com"
+    email: "info@observalytics.com"
 license: CC-BY-4.0
 version: "3.5.0"
+date-released: 2026-12-15
+doi: "10.5281/zenodo.20845315"
 repository-code: "https://github.com/Observalytics-SL/adef"
 url: "https://schemacommons.org/SC-006"
 identifiers:
   - type: other
     value: "SC-006"
     description: "Schema Commons standard identifier."
+  - type: doi
+    value: "10.5281/zenodo.20845315"
+    description: "Zenodo concept DOI for all versions; resolves to the latest."
   - type: doi
     value: "10.5281/zenodo.20845316"
     description: "Zenodo archive of version 3.4.0, published under the former name AAIF."

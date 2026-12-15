@@ -1796,7 +1796,7 @@ Internet-Draft                    ADEF                     December 2026
 
    Bob van Bussel
    Observalytics SL
-   Email: bob@observalytics.com
+   Email: info@observalytics.com
    URI:   https://schemacommons.org
 
 
