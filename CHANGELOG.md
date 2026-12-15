@@ -11,6 +11,11 @@ A **PATCH** version increment means clarifications, documentation fixes, or non-
 
 ---
 
+## [Unreleased]
+
+### Documentation
+- `WHITEPAPER.md` brought up to date with 3.5.0: signatures (§AC), outcome summaries (§AD), Agent Skills references (§AE), the OpenTelemetry GenAI mapping (§J), the Open Agent Specification converter, six schemas, and the 3.5 conformance wording for Enterprise.
+
 ## [3.5.0] — 2026-12-15
 
 Backward-compatible (MINOR). Every valid 3.4 document is valid under 3.5.

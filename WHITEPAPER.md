@@ -11,7 +11,7 @@ First published June 2026 · revised December 2026 for version 3.5
 
 > **Abstract**
 >
-> The multi-agent LLM platform ecosystem is fragmented across more than a dozen incompatible frameworks — LangGraph, CrewAI, AutoGen, Open WebUI, and others — each encoding agent definitions in a proprietary format. An agent's goal, instructions, model preferences, tool catalogue, memory configuration, and compliance constraints are conceptually identical across platforms but syntactically incompatible, making agents hard to migrate without manual reconstruction. This portability gap is not merely a developer inconvenience: agent definitions encode compliance obligations — data residency constraints, PII handling policies, human-in-the-loop approval gates — and a proprietary format is therefore an audit and governance gap, not only a technical one. The Agent Definition and Exchange Format (ADEF, Schema Commons SC-006) is one of several formats proposed to close this gap. It is a JSON Schema 2020-12 document format published as an open standard under CC BY 4.0. An ADEF document carries ten normative components: stable agent identity (UUID, SemVer versioning, lifecycle states), LLM provider routing and fallback chains across 16 enumerated providers plus a custom escape hatch, multi-agent orchestration topology (five roles, four patterns), a tool catalogue supporting function, MCP, HTTP, and OpenAPI protocols with structured authentication and vault-reference secrets management, memory configuration across four scopes and eight backends, runtime policy, OpenTelemetry telemetry, LLM-as-judge evaluation with CI/CD-gateable test cases, and compliance controls. A companion schema, `agent-state.schema.json`, describes checkpoints for moving running agents between platforms via a 7-step protocol and an NDJSON streaming handoff wire format. Version 3.5 adds outcome verification: results declared before a run, and a separate record of what an independent check found afterwards. The standard ships with reference examples, a Python validator with starter exporters, a conformance test corpus, and a self-certification programme. An agent defined in ADEF can be validated offline, committed to version control, independently audited, and imported into any conforming runtime.
+> The multi-agent LLM platform ecosystem is fragmented across more than a dozen incompatible frameworks — LangGraph, CrewAI, AutoGen, Open WebUI, and others — each encoding agent definitions in a proprietary format. An agent's goal, instructions, model preferences, tool catalogue, memory configuration, and compliance constraints are conceptually identical across platforms but syntactically incompatible, making agents hard to migrate without manual reconstruction. This portability gap is not merely a developer inconvenience: agent definitions encode compliance obligations — data residency constraints, PII handling policies, human-in-the-loop approval gates — and a proprietary format is therefore an audit and governance gap, not only a technical one. The Agent Definition and Exchange Format (ADEF, Schema Commons SC-006) is one of several formats proposed to close this gap. It is a JSON Schema 2020-12 document format published as an open standard under CC BY 4.0. An ADEF document carries ten normative components: stable agent identity (UUID, SemVer versioning, lifecycle states), LLM provider routing and fallback chains across 16 enumerated providers plus a custom escape hatch, multi-agent orchestration topology (five roles, four patterns), a tool catalogue supporting function, MCP, HTTP, and OpenAPI protocols with structured authentication and vault-reference secrets management, memory configuration across four scopes and eight backends, runtime policy, OpenTelemetry telemetry, LLM-as-judge evaluation with CI/CD-gateable test cases, and compliance controls. A companion schema, `agent-state.schema.json`, describes checkpoints for moving running agents between platforms via a 7-step protocol and an NDJSON streaming handoff wire format. Version 3.5 adds outcome verification: results declared before a run, a separate record of what an independent check found afterwards, and summaries that count those findings over a period. It also adds one signature format for all ADEF documents (detached JSON Web Signatures that name their key) and references to Agent Skills. The standard ships with reference examples, a Python toolchain that validates, signs and verifies, a two-way converter for Open Agent Specification, one-way starter exporters, a conformance test corpus, and a self-certification programme. An agent defined in ADEF can be validated offline, committed to version control, independently audited, and imported into any conforming runtime.
 
 ---
 
@@ -73,7 +73,7 @@ ADEF's data model is shaped by seven design principles stated normatively in SPE
 
 **5. Composable.** ADEF documents can reference other Schema Commons standards via `context[type=schema_ref]` and link to other ADEF agent definitions via `orchestration.subagents[].ref`. This allows multi-agent systems to be expressed as a graph of ADEF definitions, each independently versioned and validated, rather than requiring monolithic agent files.
 
-**6. Verifiable.** `provenance.signature` carries an optional Base64-encoded Ed25519 signature over the canonical JSON of the agent definition. A receiving platform can verify an agent's origin before executing it, providing a chain of custody from author to runtime. This is the basis for trust in cross-organisational agent sharing.
+**6. Verifiable.** `provenance.signatures[]` carries one or more detached JSON Web Signatures [22] over the canonical JSON [23] of the definition, each naming its key in a `kid` header; every implementation that signs or verifies supports Ed25519 [24] (§AC of the specification). A receiving platform verifies with keys it already trusts, never with a key taken from the document itself, before executing the agent. Because no signature covers another, an author, a reviewer and a publisher can each sign the same definition. This is the basis for trust in cross-organisational agent sharing. The single `provenance.signature` of earlier versions named neither key nor algorithm; it is deprecated but still read.
 
 **7. Observable by default.** The `telemetry` block is present in every agent definition and defaults to `tracing: true`. Observability is opt-out, not opt-in. This design choice reflects the operational reality that unobservable agents in production are a support and compliance liability; requiring a positive decision to disable tracing rather than a positive decision to enable it makes the safer default the easier path.
 
@@ -90,6 +90,7 @@ AgentDefinition (root)
 ├── tags[]
 └── agent
     ├── name / version / description / goal / instructions / skills[]
+    ├── skill_refs[]            ← Agent Skills the agent loads (v3.5)
     ├── model
     │   ├── provider / preferred
     │   ├── provider_id / base_url  ← custom/gateway providers
@@ -113,8 +114,9 @@ AgentDefinition (root)
     ├── runtime                 ← timeout, retries, concurrency, queue
     ├── telemetry               ← OTel tracing + metrics
     ├── evaluation              ← LLM-as-judge + test cases
+    ├── outcome_contracts[]     ← expected results, declared before a run (v3.5)
     └── compliance              ← safety_level, data_residency, PII, audit
-└── provenance                  ← author, platform, signature
+└── provenance                  ← author, platform, signatures[] (v3.5)
 ```
 
 The following subsections describe each major component, its field structure, and the rationale for design decisions where non-obvious.
@@ -177,6 +179,8 @@ The `tools[]` array is a catalogue of every external capability the agent may in
 
 **`auth.vault_ref`** (v2.1) is the production-secure form. It carries `{provider, path, key, version}` addressing a secret in an external vault: AWS Secrets Manager, HashiCorp Vault, Azure Key Vault, GCP Secret Manager, or 1Password. The runtime resolves the secret at execution time using its own configured vault credentials; the secret value is never present in the ADEF document at any point. Both `env_var` and `vault_ref` may be declared; `vault_ref` takes precedence. This design reflects the operational reality that production agents run against secrets managed in enterprise vault systems, and a portable format must be able to reference them without embedding values.
 
+**Agent Skills** (v3.5) are packaged instructions, with optional scripts and reference files, in the `SKILL.md` format [25]. **`agent.skill_refs[]`** names the skills an agent uses by `id` and `uri` (an `https` URL, a relative path, or a `skill://` URI on an MCP server), optionally with a `sha256` `digest` of the `SKILL.md` file. ADEF references skills rather than embedding them. A runtime that cannot load a skill marked `required` must not run the agent as if it had, and a skill whose digest does not match counts as unavailable. Scripts that come with a skill remain subject to the runtime's own execution policy.
+
 ### 4.5 Memory Configuration
 
 The `memory[]` array declares the agent's memory requirements across four scopes:
@@ -194,7 +198,7 @@ Scope is not merely a performance hint — it is a privacy boundary. A runtime M
 
 **Runtime configuration** provides operators with the controls needed for safe production deployment. `runtime.timeout_seconds` is a hard wall-clock limit; runtimes MUST abort execution after this duration and return an error. `runtime.concurrency` caps the number of simultaneous instances. `runtime.retry_backoff` (`fixed`, `linear`, `exponential`) governs automatic retry behaviour. `runtime.async_execution` and `runtime.queue` support background execution returning a job ID.
 
-**Telemetry** is configured in the `telemetry` block. `telemetry.tracing: true` (the default) instructs the runtime to emit OpenTelemetry spans. Runtimes SHOULD follow the **OpenTelemetry GenAI semantic conventions** [11] for span attribute semantics — the `gen_ai.*` attribute vocabulary and the `invoke_agent`/`chat`/`execute_tool` span hierarchy already emitted by LangChain, CrewAI, AutoGen, and AG2, and natively consumed by Datadog, Honeycomb, and New Relic. **OpenInference** [12] (Arize's OTel-based convention with ten span kinds: LLM, EMBEDDING, RETRIEVER, RERANKER, TOOL, CHAIN, AGENT, GUARDRAIL, EVALUATOR, PROMPT) is an acceptable alternative for runtimes already instrumented with it. ADEF deliberately defers span semantics to these existing conventions rather than defining a third competing vocabulary; the `telemetry.otlp_endpoint` field points the runtime at the collector. `telemetry.metrics: true` enables Prometheus-compatible metrics emission.
+**Telemetry** is configured in the `telemetry` block. `telemetry.tracing: true` (the default) instructs the runtime to emit OpenTelemetry spans. Runtimes SHOULD follow the **OpenTelemetry GenAI semantic conventions** [11] for span attribute semantics — the `gen_ai.*` attribute vocabulary and the `invoke_agent`/`chat`/`execute_tool` span hierarchy already emitted by LangChain, CrewAI, AutoGen, and AG2, and natively consumed by Datadog, Honeycomb, and New Relic. **OpenInference** [12] (Arize's OTel-based convention with ten span kinds: LLM, EMBEDDING, RETRIEVER, RERANKER, TOOL, CHAIN, AGENT, GUARDRAIL, EVALUATOR, PROMPT) is an acceptable alternative for runtimes already instrumented with it. ADEF deliberately defers span semantics to these existing conventions rather than defining a third competing vocabulary; the `telemetry.otlp_endpoint` field points the runtime at the collector. Since 3.5 the specification maps its own signal names to the GenAI conventions (§J, informative): the agent run, model call and tool call spans correspond to `invoke_agent`, `chat` and `execute_tool`, and the agent's identity to the `gen_ai.agent.*` attributes, so a runtime that already emits the GenAI conventions needs no second set of spans. `telemetry.metrics: true` enables Prometheus-compatible metrics emission.
 
 **Evaluation** implements LLM-as-judge quality gating. `evaluation.judge_model` names the model used for evaluation (which SHOULD be of equal or greater quality than the agent model). `evaluation.metrics[]` carries threshold-gated metric entries from a vocabulary of nine standard types: `faithfulness`, `relevance`, `coherence`, `toxicity`, `hallucination_rate`, `task_completion`, `latency_ms`, `cost_usd_per_run`, `tool_call_accuracy`. `evaluation.test_cases[]` is a golden test set — `{id, input, expected_output, criteria}` — that the runtime runs against the agent and scores with the judge model. This enables CI/CD gating: a platform SHOULD run the test suite before promoting an agent from `status: "draft"` to `status: "active"`, failing the promotion if any metric threshold is not met.
 
@@ -243,7 +247,7 @@ The **7-step migration protocol** is:
 6. Receiving platform re-issues any pending tool calls still in flight, or marks them timed out
 7. Execution resumes
 
-For live handoffs where execution must continue without interruption mid-generation, ADEF v3 also specifies a streaming wire format using NDJSON with media type `application/x-adef-handoff+ndjson`. The stream carries typed messages (`handoff_init`, `context_chunk`, `memory_item`, `pipeline_state`, `pending_tool`, `handoff_complete`, `handoff_error`) and closes with a SHA-256 checksum over the reconstructed Agent State that the receiving platform MUST verify before resuming execution. The stream MUST be transmitted over TLS.
+For live handoffs where execution must continue without interruption mid-generation, ADEF v3 also specifies a streaming wire format using NDJSON with media type `application/x-adef-handoff+ndjson`, which is used by convention and not registered. The stream carries typed messages (`handoff_init`, `context_chunk`, `memory_item`, `pipeline_state`, `pending_tool`, `handoff_complete`, `handoff_error`) and closes with a SHA-256 checksum over the reconstructed Agent State that the receiving platform MUST verify before resuming execution. The stream MUST be transmitted over TLS.
 
 It is important to distinguish ADEF's Agent State from the storage-layer concern addressed by draft-gaikwad-aps-profile-00 [13] (APS). APS specifies a storage service class — an "AgentPersistentState" usage class with CSI/Kubernetes PVC bindings — for a storage backend to advertise itself as suitable for hosting agent state, with crash-consistency, cryptographic erasure, and vector-index workload properties. ADEF's `agent-state.schema.json` specifies the *application-level checkpoint document* — the portable artefact captured from a running agent. These are complementary layers: an ADEF Agent State document is precisely the kind of payload that could be persisted on an APS-class storage volume. ADEF takes no position on the storage layer beneath a checkpoint; APS takes no position on the document format stored in it.
 
@@ -252,7 +256,7 @@ A representative excerpt from the `invoice-chaser.json` example illustrates the 
 ```json
 {
   "sc_standard": "SC-006",
-  "sc_version": "2.1.0",
+  "sc_version": "3.5.0",
   "agent_id": "a1b2c3d4-0001-4000-8000-000000000001",
   "status": "active",
   "agent": {
@@ -307,6 +311,8 @@ Four rules carry the design. The outcome is declared before the run, so that it 
 
 The limits are equally deliberate. A record shows that an outcome occurred, not that the agent caused it, and a signature shows who issued the record, not that the observation was right. The feature is optional and outside the conformance levels.
 
+Single records answer whether one run succeeded. Buyers and auditors usually ask how often an agent succeeds, so 3.5 also defines an **outcome summary** (`outcome-summary.schema.json`, §AD). A summary counts the current records of one agent for one outcome contract over a period, per verdict, next to the total number of runs to which the contract applied; the difference is the number of runs nobody checked. It carries a digest over the records it counts, so anyone who holds the records can recompute both the counts and the digest, and it names its issuer: the operator, a verifier, or a third party. It cannot show that the issuer reported every run, and says so. An ACPM 1.1 profile [7] can cite summaries in its track record, which makes observed results comparable across agents.
+
 ---
 
 ## 5. Conformance Model
@@ -323,7 +329,7 @@ ADEF defines seven cumulative conformance levels (§M of the specification). Eac
 | **Portable** | Both | Tooled + `constraints[]` non-empty + resolvable `tools[].endpoint` |
 | **Multi-agent** | Both | Portable + `orchestration.role` declared + at least one `subagents[]` or `handoff[]` |
 | **Observable** | Both | Portable + `telemetry.tracing: true` + at least one `evaluation.metrics[]` entry |
-| **Enterprise** | Both | Observable + `compliance.safety_level` declared + `compliance.audit_log: true` + `provenance.signature` present |
+| **Enterprise** | Both | Observable + `compliance.safety_level` declared + `compliance.audit_log: true` + a signature in `provenance.signatures[]` (or, for documents written before 3.5, `provenance.signature`) |
 | **Stateful** *(advanced)* | Both | Enterprise + `required_capabilities[]` declared + `state.checkpoint` capability + Agent State checkpoints supported |
 
 The levels are cumulative, but platforms need not climb to the top. The bulk of ADEF's value — portable definitions, provider routing, tool and memory interchange, compliance encoding — is delivered at **Portable** through **Enterprise**, all expressible in the static `agent.schema.json`. **Stateful** is a deliberately separate advanced tier that pulls in the v3 live-state surface: Agent State checkpoints, the cross-platform migration protocol, and the NDJSON streaming handoff wire format. A runtime SHOULD reach Enterprise conformance first and adopt Stateful only when live pause/resume or cross-runtime migration is an actual requirement. Claiming Enterprise conformance is meaningful on its own.
@@ -379,7 +385,7 @@ ADEF is not the only format of its kind, and earlier versions of this paper were
 - **Agent File** [19] (Letta, March 2025) serialises a stateful agent, including its memory and message history, in one file.
 - **BRICK** [20], an individual Internet-Draft from October 2026, defines a small JSON contract for identity, goals, capabilities and tool dependencies, and prescribes no model.
 
-ADEF's contribution is the combination in one versioned set of schemas: definition, topology, routing, compliance, checkpoints, conformance and outcome contracts. Most of these elements exist elsewhere too. With several formats available, converters between them would serve users better than a contest between them. None exists for ADEF yet.
+ADEF's contribution is the combination in one versioned set of schemas: definition, topology, routing, compliance, checkpoints, conformance and outcome contracts. Most of these elements exist elsewhere too. With several formats available, converters between them serve users better than a contest between them. The reference toolchain includes one for Open Agent Specification (Section 8).
 
 ### Model Context Protocol [MCP, 8]
 
@@ -419,13 +425,14 @@ The Open Cybersecurity Schema Framework [OCSF, 14] provides a useful recent prec
 
 ### Schema Artefacts
 
-ADEF ships five JSON Schema 2020-12 documents:
+ADEF ships six JSON Schema 2020-12 documents:
 
 - **`schema/agent.schema.json`** — the primary agent definition schema. `additionalProperties: false` throughout, catching typos and forward-compatibility breaks at validation time, with the `x-*` extension namespace as the managed escape hatch.
 - **`schema/agent-state.schema.json`** — the companion checkpoint schema for live state, pause/resume, and migration.
 - **`schema/platform-manifest.schema.json`** — the platform capability advertisement schema, consumed by orchestrators for pre-dispatch capability negotiation (introduced in v3.1).
 - **`schema/conformance-report.schema.json`** — the self-certification report schema, published by platforms at `/.well-known/adef-conformance.json`.
 - **`schema/outcome-verification.schema.json`** — the outcome verification record (introduced in v3.5).
+- **`schema/outcome-summary.schema.json`** — the outcome summary over a period (introduced in v3.5).
 
 The schemas are versioned together and validated in CI.
 
@@ -435,12 +442,17 @@ The reference implementation is a Python package in `tools/adef/`:
 
 ```bash
 PYTHONPATH=tools python -m adef validate examples/invoice-chaser.json
-PYTHONPATH=tools python -m adef convert  examples/invoice-chaser.json --target langgraph
+PYTHONPATH=tools python -m adef convert  examples/invoice-chaser.json --target agentspec
+PYTHONPATH=tools python -m adef import   agent-spec.json --source agentspec
+PYTHONPATH=tools python -m adef sign     agent.json --key key.jwk
+PYTHONPATH=tools python -m adef verify   agent.json --jwks keys.json
 PYTHONPATH=tools python -m adef check-outcome examples/outcome-verified.json --definition examples/invoice-chaser.json
 python tools/test_conformance.py
 ```
 
-One-way starter exporters for LangGraph, CrewAI, and AutoGen handle the core fields and list constructs they cannot map. A two-way converter for OpenAI Assistants objects remains for importing objects saved before that API was shut down. It does not demonstrate portability to a live platform, and a two-way converter for a current framework or format is the main gap in the toolchain.
+A two-way converter for Open Agent Specification [16] maps an ADEF definition to an Agent Spec `Agent` component (model configuration, system prompt, tools with their input and output schemas) and back. It is tested against Oracle's `pyagentspec` 26.3.1. What one format has no field for is kept under an extension key (`x-adef` in Agent Spec metadata, `x-agentspec` in ADEF) rather than dropped, so a round trip restores it; an Agent Spec runtime does not act on the ADEF-only parts such as memory, compliance and outcome contracts. Flows and multi-agent groups are not converted yet. One-way starter exporters for LangGraph, CrewAI, and AutoGen handle the core fields and list constructs they cannot map. A converter for OpenAI Assistants objects remains only for objects saved before that API was shut down.
+
+The toolchain also creates Ed25519 keys, signs and verifies documents in the format of Section 3 (including ACPM profiles), checks outcome records against their definition, and compiles and checks outcome summaries (`summarize-outcomes`, `check-summary`).
 
 ### Conformance Test Corpus
 
@@ -478,7 +490,7 @@ Historical precedent suggests that adoption acceleration requires several specif
 
 ### Relation to the Emerging Agent Stack
 
-ADEF addresses the agent-definition layer. It is designed to compose with adjacent standards addressing other layers of the multi-agent portability problem. ADEF (agent definition) + SC-013 Agent Registry [AREG, 6] (discovery and federation of agent definitions) + SC-014 Agent Capability and Profile Model [ACPM, 7] (capability trust, cost profiling, and platform matching) together address a coherent vertical slice of the agent infrastructure problem: how an agent is defined, how it is discovered, and how its capabilities and costs are communicated to orchestrators and operators. Each of these standards is independently useful and independently citable; the value of composition is that a platform implementing all three can offer end-to-end agent lifecycle management across heterogeneous runtimes.
+ADEF addresses the agent-definition layer. It is designed to compose with adjacent standards addressing other layers of the multi-agent portability problem. ADEF (agent definition) + SC-013 Agent Registry [AREG, 6] (discovery and federation of agent definitions) + SC-014 Agent Capability and Profile Model [ACPM, 7] (capability trust, cost profiling, and platform matching) together address a coherent vertical slice of the agent infrastructure problem: how an agent is defined, how it is discovered, and how its capabilities and costs are communicated to orchestrators and operators. The three now share mechanisms: ACPM 1.1 and AREG 0.2 use ADEF's signature format, an AREG entry records the same definition digest that ADEF signs, and an ACPM profile can cite ADEF outcome summaries. Each of these standards is independently useful and independently citable; the value of composition is that a platform implementing all three can offer end-to-end agent lifecycle management across heterogeneous runtimes.
 
 ---
 
@@ -486,7 +498,7 @@ ADEF addresses the agent-definition layer. It is designed to compose with adjace
 
 The multi-agent LLM platform ecosystem has several proposals for a portable agent definition, but no format that its platforms share. An agent's goal, instructions, model preferences, tool catalogue, memory configuration, and compliance obligations are today encoded in framework-specific proprietary representations that are hard to migrate and cannot easily be audited independently of the originating platform. As AI agents encode compliance obligations with regulatory weight — data residency, PII handling, human approval gates — this fragmentation is not merely a developer inconvenience but a governance gap.
 
-ADEF v3.5.0 (Schema Commons SC-006) addresses this gap through a JSON Schema 2020-12 open standard covering identity through compliance in a single portable document format. The standard encompasses ten normative components — identity and lifecycle, LLM provider routing with fallback chains, multi-agent orchestration topology, tool definitions with structured authentication and vault-reference secrets management, four-scope memory configuration, runtime policy, OpenTelemetry telemetry, LLM-as-judge evaluation, compliance controls, and cryptographic provenance — together with a companion `agent-state.schema.json` schema enabling live migration of running agents via a 7-step protocol and NDJSON streaming handoff, and outcome contracts with a companion verification record. The standard ships with a conformance self-certification programme, five JSON Schema artefacts, a Python reference toolchain, and a public test corpus.
+ADEF v3.5.0 (Schema Commons SC-006) addresses this gap through a JSON Schema 2020-12 open standard covering identity through compliance in a single portable document format. The standard encompasses ten normative components — identity and lifecycle, LLM provider routing with fallback chains, multi-agent orchestration topology, tool definitions with structured authentication and vault-reference secrets management, four-scope memory configuration, runtime policy, OpenTelemetry telemetry, LLM-as-judge evaluation, compliance controls, and cryptographic provenance — together with a companion `agent-state.schema.json` schema enabling live migration of running agents via a 7-step protocol and NDJSON streaming handoff, outcome contracts with a companion verification record and summary, and one signature format for every ADEF document. The standard ships with a conformance self-certification programme, six JSON Schema artefacts, a Python reference toolchain with a two-way converter for Open Agent Specification, and a public test corpus.
 
 The governance significance extends beyond developer convenience. Agent definitions that encode compliance obligations should be portable, versionable, and independently auditable artefacts, not proprietary platform configurations. ADEF provides the vocabulary, the schema, and the conformance programme to make that possible.
 
@@ -504,11 +516,11 @@ Historical precedent from ODBC, iCalendar, and OCI consistently shows that forma
 
 [4] Wright, A., Andrews, H., Hutton, B., and G. Dennis. "JSON Schema: A Media Type for Describing JSON Documents," IETF Internet-Draft, draft-bhutton-json-schema-01, 2020. https://json-schema.org/specification
 
-[5] van Bussel, B. "Agent Definition and Exchange Format," Schema Commons SC-006 v3.5.0, Observalytics SL, December 2026. https://github.com/Observalytics-SL/adef
+[5] van Bussel, B. "Agent Definition and Exchange Format," Schema Commons SC-006 v3.5.0, Observalytics SL, December 2026. https://doi.org/10.5281/zenodo.25232339 · Internet-Draft draft-schemacommons-adef-00. https://github.com/Observalytics-SL/adef
 
-[6] van Bussel, B. "Agent Registry (AREG)," Schema Commons SC-013 v0.1.0, Observalytics SL, 2026. https://github.com/Observalytics-SL/areg
+[6] van Bussel, B. "Agent Registry (AREG)," Schema Commons SC-013 v0.2.0, Observalytics SL, December 2026. https://github.com/Observalytics-SL/areg
 
-[7] van Bussel, B. "Agent Capability and Profile Model," Schema Commons SC-014 v1.0.1, Observalytics SL, 2026. https://github.com/Observalytics-SL/acpm
+[7] van Bussel, B. "Agent Capability and Profile Model," Schema Commons SC-014 v1.1.0, Observalytics SL, December 2026. https://github.com/Observalytics-SL/acpm
 
 [8] "Model Context Protocol," revision 2026-07-28. https://modelcontextprotocol.io/specification/2026-07-28
 
@@ -538,7 +550,15 @@ Historical precedent from ODBC, iCalendar, and OCI consistently shows that forma
 
 [21] Schrock, I. "Outcome Binding for Authorized Actions and Independently Observed Effects," Internet-Draft, draft-schrock-ep-outcome-binding-00, Work in Progress, 2026.
 
+[22] Jones, M., Bradley, J., and N. Sakimura. "JSON Web Signature (JWS)," RFC 7515, May 2015. https://www.rfc-editor.org/rfc/rfc7515
+
+[23] Rundgren, A., Jordan, B., and S. Erdtman. "JSON Canonicalization Scheme (JCS)," RFC 8785, June 2020. https://www.rfc-editor.org/rfc/rfc8785
+
+[24] Liusvaara, I. "CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JSON Object Signing and Encryption (JOSE)," RFC 8037, January 2017. https://www.rfc-editor.org/rfc/rfc8037
+
+[25] "Agent Skills Specification." https://agentskills.io/specification
+
 ---
 
 *Schema Commons SC-006 ADEF v3.5.0 · CC BY 4.0 · December 2026*
-*Repository: https://github.com/Observalytics-SL/adef*
+*Repository: https://github.com/Observalytics-SL/adef · DOI: https://doi.org/10.5281/zenodo.25232339*
